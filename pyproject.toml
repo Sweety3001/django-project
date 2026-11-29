@@ -1,0 +1,5 @@
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "nawi_reports.settings"
+python_files = ["test_*.py", "*_test.py"]
+testpaths = ["oiml/tests", "test_suite"]
+addopts = "-v"
