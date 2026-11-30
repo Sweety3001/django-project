@@ -6,8 +6,9 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import IntegrityError, models, transaction
 from django.db.models import F, Q
+from django.utils import timezone
 from simple_history.models import HistoricalRecords
 
 from apps.accounts.models import Organization
@@ -32,7 +33,7 @@ class TestReport(models.Model):
         APPROVED = "APPROVED", "Approved & Locked"
         ARCHIVED = "ARCHIVED", "Archived / Superseded"
 
-    report_no = models.CharField(max_length=80, unique=True)
+    report_no = models.CharField(max_length=80, unique=True, blank=True)
     revision = models.PositiveSmallIntegerField(default=1, validators=[MinValueValidator(1)])
     supersedes = models.ForeignKey(
         "self",
@@ -185,6 +186,12 @@ class TestReport(models.Model):
         if errors:
             raise ValidationError(errors)
 
+    def save(self, *args, **kwargs):
+        if not self.pk and not (self.report_no or "").strip():
+            year = self.test_start_date.year if self.test_start_date else timezone.localdate().year
+            self.report_no = generate_next_report_no(year)
+        return super().save(*args, **kwargs)
+
     def delete(self, *args, **kwargs):
         if self.is_locked:
             raise ApprovedReportImmutableError(
@@ -194,6 +201,43 @@ class TestReport(models.Model):
 
     def __str__(self) -> str:
         return f"{self.report_no} (Rev {self.revision}) - {self.instrument}"
+
+
+class ReportNumberSequence(models.Model):
+    """Per-year atomic counter for auto-generated report numbers (NAWI/YYYY/NNNN)."""
+
+    year = models.PositiveSmallIntegerField(unique=True)
+    last_number = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-year"]
+        constraints = [
+            models.UniqueConstraint(fields=["year"], name="uq_report_number_sequence_year"),
+        ]
+
+    def __str__(self) -> str:
+        return f"NAWI/{self.year}/{self.last_number:04d}"
+
+
+def generate_next_report_no(year: int | None = None) -> str:
+    """Atomically allocate the next per-year ``NAWI/<year>/<seq>`` report number."""
+    target_year = year if year is not None else timezone.localdate().year
+    with transaction.atomic():
+        try:
+            ReportNumberSequence.objects.get_or_create(
+                year=target_year,
+                defaults={"last_number": 0},
+            )
+        except IntegrityError:
+            pass
+        seq = ReportNumberSequence.objects.select_for_update().get(year=target_year)
+        while True:
+            seq.last_number += 1
+            candidate = f"NAWI/{target_year}/{seq.last_number:04d}"
+            if not TestReport.objects.filter(report_no=candidate).exists():
+                break
+        seq.save(update_fields=["last_number"])
+        return candidate
 
 
 class ReportReferenceStandard(models.Model):

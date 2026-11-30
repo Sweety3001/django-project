@@ -122,6 +122,11 @@ class WizardStep1CreateView(ReportCreateMixin, CreateView):
     form_class = TestReportForm
     template_name = "tests/wizard_step1.html"
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx["wizard_steps"] = _wizard_steps_meta(None, 1)
@@ -142,6 +147,11 @@ class WizardStep1UpdateView(ReportEditMixin, UpdateView):
     form_class = TestReportForm
     pk_url_kwarg = "report_id"
     template_name = "tests/wizard_step1.html"
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
 
     def get_initial(self):
         initial = super().get_initial()

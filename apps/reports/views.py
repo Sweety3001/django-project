@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -22,6 +23,7 @@ from apps.core.permissions import (
 )
 from apps.reports.forms import TestReportForm
 from apps.reports.models import ReportReferenceStandard, TestReport, ensure_report_verdicts
+from apps.reports.pdf import _conformity_statement, approve_and_seal_report
 from apps.tests.services import update_overall_report_verdict
 
 
@@ -56,11 +58,56 @@ class ReportDetailView(RolePermissionMixin, DetailView):
     context_object_name = "report"
     permission_required = ("reports.view_testreport",)
 
+    def get_queryset(self):
+        return TestReport.objects.select_related(
+            "organization",
+            "applicant",
+            "manufacturer",
+            "instrument",
+            "tester",
+            "reviewer",
+        ).prefetch_related(
+            "standard_links__reference_standard",
+            "verdicts",
+            "instrument__ranges",
+            "zero_setting_test__rows",
+            "tare_test__rows",
+            "weighing_test__rows",
+            "eccentricity_test__rows",
+            "repeatability_test__rows",
+            "discrimination_test__rows",
+        )
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        report = self.object
+        ctx.update(
+            {
+                "verdicts": report.verdicts.all().order_by("test_code"),
+                "standard_links": report.standard_links.select_related("reference_standard").order_by(
+                    "reference_standard__identifier"
+                ),
+                "conformity_statement": _conformity_statement(report.overall_verdict),
+                "zero_test": getattr(report, "zero_setting_test", None),
+                "tare_test": getattr(report, "tare_test", None),
+                "weighing_test": getattr(report, "weighing_test", None),
+                "ecc_test": getattr(report, "eccentricity_test", None),
+                "rep_test": getattr(report, "repeatability_test", None),
+                "disc_test": getattr(report, "discrimination_test", None),
+            }
+        )
+        return ctx
+
 
 class ReportCreateView(ReportCreateMixin, CreateView):
     model = TestReport
     form_class = TestReportForm
     template_name = "reports/report_form.html"
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
 
     def form_valid(self, form):
         form.instance.tester = self.request.user
@@ -77,6 +124,11 @@ class ReportUpdateView(ReportEditMixin, UpdateView):
     model = TestReport
     form_class = TestReportForm
     template_name = "reports/report_form.html"
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
 
     def get_initial(self):
         initial = super().get_initial()
@@ -142,18 +194,30 @@ class ReportApproveView(ReportApproveMixin, View):
         self.ensure_not_report_tester(report)
         if report.status != TestReport.WorkflowStatus.SUBMITTED:
             raise PermissionDenied("Only Submitted reports can be approved.")
-        verdict = update_overall_report_verdict(report)
-        if verdict not in (VerdictStatus.PASS, VerdictStatus.FAIL):
-            messages.error(
-                request,
-                f"Cannot approve report: overall verdict is {verdict}. All applicable mandatory tests must be completed first.",
-            )
+        try:
+            approve_and_seal_report(report, reviewer=request.user)
+        except ValueError as exc:
+            messages.error(request, str(exc))
             return redirect("reports:detail", pk=report.pk)
-        report.status = TestReport.WorkflowStatus.APPROVED
-        report.reviewer = request.user
-        report.approved_at = timezone.now()
-        report.save(update_fields=["status", "reviewer", "approved_at", "updated_at"])
+        messages.success(request, f"Report {report.report_no} approved, sealed (SHA-256), and PDF generated.")
         return redirect("reports:detail", pk=report.pk)
+
+
+class ReportDownloadPdfView(RolePermissionMixin, View):
+    permission_required = ("reports.view_testreport",)
+    http_method_names = ["get"]
+
+    def get(self, request, pk: int):
+        report = get_object_or_404(TestReport, pk=pk)
+        if not report.final_pdf:
+            raise Http404("Approved PDF report is not available yet.")
+        filename = f"{report.report_no.replace('/', '_')}_rev{report.revision}.pdf"
+        return FileResponse(
+            report.final_pdf.open("rb"),
+            as_attachment=True,
+            filename=filename,
+            content_type="application/pdf",
+        )
 
 
 class ReportRejectView(ReportRejectMixin, View):

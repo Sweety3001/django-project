@@ -132,11 +132,10 @@ class TestLoginLogoutAndRBACViews:
     def test_tester_can_create_edit_submit_but_cannot_approve_or_manage_users(self, client, rbac_env):
         client.force_login(rbac_env["tester"])
 
-        # Can create report
+        # Can create report (report_no is auto-generated because tester is not Admin)
         create_resp = client.post(
             reverse("reports:create"),
             {
-                "report_no": "R76-2026-RBAC-1",
                 "organization": rbac_env["org"].pk,
                 "applicant": rbac_env["applicant"].pk,
                 "instrument": rbac_env["instrument"].pk,
@@ -146,7 +145,8 @@ class TestLoginLogoutAndRBACViews:
             },
         )
         assert create_resp.status_code == 302
-        report = report_models.TestReport.objects.get(report_no="R76-2026-RBAC-1")
+        report = report_models.TestReport.objects.order_by("-id").first()
+        assert report.report_no == "NAWI/2026/0001"
         assert report.tester == rbac_env["tester"]
         assert report.status == report_models.TestReport.WorkflowStatus.DRAFT
 
@@ -154,7 +154,6 @@ class TestLoginLogoutAndRBACViews:
         edit_resp = client.post(
             reverse("reports:edit", args=[report.pk]),
             {
-                "report_no": "R76-2026-RBAC-1",
                 "organization": rbac_env["org"].pk,
                 "applicant": rbac_env["applicant"].pk,
                 "instrument": rbac_env["instrument"].pk,
@@ -166,6 +165,7 @@ class TestLoginLogoutAndRBACViews:
         assert edit_resp.status_code == 302
         report.refresh_from_db()
         assert report.test_location == "Lab 2"
+        assert report.report_no == "NAWI/2026/0001"
 
         # Complete mandatory verdicts, then submit
         _mark_all_applicable_pass(report)

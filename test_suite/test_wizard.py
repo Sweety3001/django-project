@@ -95,7 +95,6 @@ class TestSevenStepWizardFlow:
         s1_resp = client.post(
             reverse("tests:wizard_start"),
             {
-                "report_no": "R76-2026-WIZ-001",
                 "organization": wizard_env["org"].pk,
                 "applicant": wizard_env["applicant"].pk,
                 "instrument": inst.pk,
@@ -108,7 +107,8 @@ class TestSevenStepWizardFlow:
             },
         )
         assert s1_resp.status_code == 302
-        report = report_models.TestReport.objects.get(report_no="R76-2026-WIZ-001")
+        report = report_models.TestReport.objects.order_by("-id").first()
+        assert report.report_no == "NAWI/2026/0001"
         assert report.standard_links.count() == 1
         assert reverse("tests:wizard_step2", args=[report.pk]) in s1_resp["Location"]
 

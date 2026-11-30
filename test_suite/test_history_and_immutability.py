@@ -74,7 +74,6 @@ class TestSimpleHistoryAndImmutability:
         create_resp = client.post(
             reverse("reports:create"),
             {
-                "report_no": "R76-2026-HIST-1",
                 "organization": history_env["org"].pk,
                 "applicant": history_env["applicant"].pk,
                 "instrument": history_env["inst"].pk,
@@ -84,12 +83,12 @@ class TestSimpleHistoryAndImmutability:
             },
         )
         assert create_resp.status_code == 302
-        report = report_models.TestReport.objects.get(report_no="R76-2026-HIST-1")
+        report = report_models.TestReport.objects.order_by("-id").first()
+        assert report.report_no == "NAWI/2026/0001"
 
         client.post(
             reverse("reports:edit", args=[report.pk]),
             {
-                "report_no": "R76-2026-HIST-1",
                 "organization": history_env["org"].pk,
                 "applicant": history_env["applicant"].pk,
                 "instrument": history_env["inst"].pk,
