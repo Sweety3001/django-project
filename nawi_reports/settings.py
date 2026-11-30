@@ -24,6 +24,11 @@ load_dotenv(BASE_DIR / ".env")
 def get_env(name: str, default: str | None = None) -> str:
     value = os.getenv(name, default)
     if value is None or value == "":
+        if name == "DJANGO_SECRET_KEY":
+            raise ImproperlyConfigured(
+                "Missing required environment variable: DJANGO_SECRET_KEY. "
+                "Please copy .env.example to .env and set it."
+            )
         raise ImproperlyConfigured(f"Missing required environment variable: {name}")
     return value
 
