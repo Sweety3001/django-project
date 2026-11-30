@@ -257,3 +257,78 @@ class TestLoginLogoutAndRBACViews:
         assert client.post(reverse("reports:approve", args=[other_report.pk])).status_code == 302
         other_report.refresh_from_db()
         assert other_report.status == report_models.TestReport.WorkflowStatus.APPROVED
+
+
+@pytest.mark.django_db
+class TestTesterOwnershipAndReadOnlyReviewer:
+    def test_other_tester_blocked_while_owner_and_admin_can_edit_draft_and_reviewer_stays_readonly(
+        self, client, rbac_env
+    ):
+        other_tester = User.objects.create_user(username="tester_other", password="pw123")
+        assign_user_role(other_tester, UserProfile.Role.TESTER, organization=rbac_env["org"])
+
+        draft = report_models.TestReport.objects.create(
+            organization=rbac_env["org"],
+            applicant=rbac_env["applicant"],
+            instrument=rbac_env["instrument"],
+            evaluation_mode=EvaluationMode.INITIAL,
+            test_start_date=date(2026, 11, 28),
+            test_location="Owner Lab",
+            tester=rbac_env["tester"],
+            status=report_models.TestReport.WorkflowStatus.DRAFT,
+        )
+
+        protected_wizard_routes = (
+            "tests:wizard_step1_edit",
+            "tests:wizard_step2",
+            "tests:wizard_step3",
+            "tests:wizard_step4",
+            "tests:wizard_step5",
+            "tests:wizard_step6",
+            "tests:wizard_step7",
+        )
+
+        # Second tester can view detail (no edit/wizard buttons) but gets 403 on all edit/wizard/submit views
+        client.force_login(other_tester)
+        detail_resp = client.get(reverse("reports:detail", args=[draft.pk]))
+        assert detail_resp.status_code == 200
+        assert "Open Test Wizard" not in detail_resp.content.decode()
+
+        assert client.get(reverse("reports:edit", args=[draft.pk])).status_code == 403
+        assert client.post(reverse("reports:edit", args=[draft.pk]), {"test_location": "Hijack"}).status_code == 403
+        assert client.post(reverse("reports:submit", args=[draft.pk])).status_code == 403
+        assert client.get(reverse("tests:wizard_propose_loads", args=[draft.pk])).status_code == 403
+        assert (
+            client.post(
+                reverse("tests:wizard_preview", args=[draft.pk, "weighing"]),
+                data='{"rows": []}',
+                content_type="application/json",
+            ).status_code
+            == 403
+        )
+        for route_name in protected_wizard_routes:
+            assert client.get(reverse(route_name, args=[draft.pk])).status_code == 403
+            assert client.post(reverse(route_name, args=[draft.pk]), {}).status_code == 403
+
+        # Reviewer stays strictly read-only across detail, report edit, and wizard
+        client.force_login(rbac_env["reviewer"])
+        rev_detail = client.get(reverse("reports:detail", args=[draft.pk]))
+        assert rev_detail.status_code == 200
+        assert "Open Test Wizard" not in rev_detail.content.decode()
+        assert client.get(reverse("reports:edit", args=[draft.pk])).status_code == 403
+        for route_name in protected_wizard_routes:
+            assert client.get(reverse(route_name, args=[draft.pk])).status_code == 403
+
+        # Owning tester CAN open and edit their own draft in report edit and wizard
+        client.force_login(rbac_env["tester"])
+        assert client.get(reverse("reports:edit", args=[draft.pk])).status_code == 200
+        assert client.get(reverse("tests:wizard_propose_loads", args=[draft.pk])).status_code == 200
+        for route_name in protected_wizard_routes:
+            assert client.get(reverse(route_name, args=[draft.pk])).status_code == 200
+
+        # Admin CAN also open and edit any tester's draft
+        client.force_login(rbac_env["admin_user"])
+        assert client.get(reverse("reports:edit", args=[draft.pk])).status_code == 200
+        assert client.get(reverse("tests:wizard_propose_loads", args=[draft.pk])).status_code == 200
+        for route_name in protected_wizard_routes:
+            assert client.get(reverse(route_name, args=[draft.pk])).status_code == 200

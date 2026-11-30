@@ -12,6 +12,8 @@ from django.utils import timezone
 from django.views import View
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
+from apps.accounts.models import UserProfile
+from apps.accounts.roles import user_has_role
 from apps.core.models import VerdictStatus
 from apps.core.permissions import (
     ReportApproveMixin,
@@ -94,6 +96,10 @@ class ReportDetailView(RolePermissionMixin, DetailView):
                 "ecc_test": getattr(report, "eccentricity_test", None),
                 "rep_test": getattr(report, "repeatability_test", None),
                 "disc_test": getattr(report, "discrimination_test", None),
+                "can_edit_report": (
+                    user_has_role(self.request.user, UserProfile.Role.ADMIN)
+                    or report.tester_id == self.request.user.pk
+                ),
             }
         )
         return ctx
@@ -171,6 +177,7 @@ class ReportSubmitView(ReportSubmitMixin, View):
 
     def post(self, request, pk: int):
         report = get_object_or_404(TestReport, pk=pk)
+        self.ensure_owner_or_admin(report)
         if report.status not in (
             TestReport.WorkflowStatus.DRAFT,
             TestReport.WorkflowStatus.CHANGES_REQUESTED,

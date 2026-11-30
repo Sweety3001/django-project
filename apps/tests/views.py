@@ -18,7 +18,12 @@ from django.views import View
 from django.views.generic import CreateView, UpdateView
 
 from apps.core.models import Direction
-from apps.core.permissions import ReportCreateMixin, ReportEditMixin, TesterRequiredMixin
+from apps.core.permissions import (
+    ReportCreateMixin,
+    ReportEditMixin,
+    TesterRequiredMixin,
+    ensure_report_owner_or_admin,
+)
 from apps.instruments.models import Instrument
 from apps.reports.forms import TestReportForm
 from apps.reports.models import TestReport, ensure_report_verdicts
@@ -90,6 +95,7 @@ class _EditableReportWizardMixin(TesterRequiredMixin):
             TestReport.objects.select_related("instrument", "applicant", "organization"),
             pk=kwargs["report_id"],
         )
+        ensure_report_owner_or_admin(request.user, self.report)
         if self.report.status not in (
             TestReport.WorkflowStatus.DRAFT,
             TestReport.WorkflowStatus.CHANGES_REQUESTED,
@@ -681,6 +687,7 @@ class WizardPreviewView(TesterRequiredMixin, View):
 
     def post(self, request: HttpRequest, report_id: int, step_kind: str) -> JsonResponse:
         report = get_object_or_404(TestReport.objects.select_related("instrument"), pk=report_id)
+        ensure_report_owner_or_admin(request.user, report)
         if report.is_locked:
             raise PermissionDenied("Approved or archived reports cannot be modified.")
         inst = report.instrument
@@ -804,6 +811,7 @@ class WizardProposeLoadsView(TesterRequiredMixin, View):
 
     def get(self, request: HttpRequest, report_id: int) -> JsonResponse:
         report = get_object_or_404(TestReport.objects.select_related("instrument"), pk=report_id)
+        ensure_report_owner_or_admin(request.user, report)
         inst = report.instrument
         try:
             num_steps = max(2, min(50, int(request.GET.get("steps", "10"))))

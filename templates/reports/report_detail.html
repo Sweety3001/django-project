@@ -14,13 +14,13 @@
         <a href="{% url 'reports:download_pdf' report.pk %}" class="btn btn-dark">Download PDF</a>
         {% endif %}
         <a href="{% url 'reports:history' report.pk %}" class="btn btn-outline-secondary">Change History</a>
-        {% if perms.reports.change_testreport %}
+        {% if perms.reports.change_testreport and can_edit_report %}
             {% if report.status == 'DRAFT' or report.status == 'CHANGES_REQUESTED' %}
             <a href="{% url 'tests:wizard_step2' report.pk %}" class="btn btn-primary">Open Test Wizard</a>
             <a href="{% url 'reports:edit' report.pk %}" class="btn btn-outline-primary">Edit</a>
             {% endif %}
         {% endif %}
-        {% if perms.reports.submit_testreport %}
+        {% if perms.reports.submit_testreport and can_edit_report %}
             {% if report.status == 'DRAFT' or report.status == 'CHANGES_REQUESTED' %}
             <form method="post" action="{% url 'reports:submit' report.pk %}">
                 {% csrf_token %}
