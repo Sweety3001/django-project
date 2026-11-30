@@ -240,10 +240,10 @@ class TestStandardsReportsAndTestsModels:
             load_L=Decimal("10.000000"),
             indication_I=Decimal("10.000000"),
         )
-        verdict = report_models.TestVerdict.objects.create(
+        verdict, _ = report_models.TestVerdict.objects.update_or_create(
             report=report,
             test_code=report_models.TestVerdict.TestCode.WEIGHING,
-            status=VerdictStatus.PASS,
+            defaults={"status": VerdictStatus.PASS},
         )
         audit = AuditLog.objects.create(
             report=report,

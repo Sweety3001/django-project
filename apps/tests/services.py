@@ -10,7 +10,12 @@ from django.db import transaction
 
 from apps.core.models import EvaluationMode, VerdictStatus
 from apps.instruments.models import Instrument
-from apps.reports.models import TestReport, TestVerdict
+from apps.reports.models import (
+    MANDATORY_REPORT_TEST_CODES,
+    TestReport,
+    TestVerdict,
+    ensure_report_verdicts,
+)
 from apps.tests.models import (
     DiscriminationTest,
     EccentricityTest,
@@ -88,8 +93,15 @@ def _save_verdict(
 
 
 def update_overall_report_verdict(report: TestReport) -> str:
-    """Recompute TestReport.overall_verdict from recorded TestVerdicts."""
-    applicable = list(report.verdicts.filter(is_applicable=True))
+    """Recompute TestReport.overall_verdict across all mandatory/applicable TestVerdicts."""
+    if not report.is_locked:
+        ensure_report_verdicts(report)
+
+    applicable = [
+        v
+        for v in report.verdicts.all()
+        if v.is_applicable and v.status != VerdictStatus.NA
+    ]
     if not applicable:
         status = VerdictStatus.INCOMPLETE
     elif any(v.status == VerdictStatus.FAIL for v in applicable):
@@ -99,7 +111,7 @@ def update_overall_report_verdict(report: TestReport) -> str:
     else:
         status = VerdictStatus.PASS
 
-    if report.overall_verdict != status:
+    if not report.is_locked and report.overall_verdict != status:
         report.overall_verdict = status
         report.save(update_fields=["overall_verdict", "updated_at"])
     return status
@@ -581,9 +593,16 @@ def evaluate_and_save_discrimination(report: TestReport, disc_test: Discriminati
     rows = list(disc_test.rows.all())
 
     if not rows:
-        disc_test.verdict = VerdictStatus.INCOMPLETE
+        applicable = report.is_test_applicable(TestVerdict.TestCode.DISCRIMINATION)
+        status = VerdictStatus.INCOMPLETE if applicable else VerdictStatus.NA
+        remarks = (
+            ""
+            if applicable
+            else "Not applicable for digital instruments unless TYPE_EVAL with d >= 5 mg."
+        )
+        disc_test.verdict = status
         disc_test.save(update_fields=["verdict"])
-        _save_verdict(report, TestVerdict.TestCode.DISCRIMINATION, VerdictStatus.INCOMPLETE)
+        _save_verdict(report, TestVerdict.TestCode.DISCRIMINATION, status, remarks=remarks)
         update_overall_report_verdict(report)
         return disc_test
 
