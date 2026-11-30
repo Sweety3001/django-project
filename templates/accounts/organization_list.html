@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}Organizations | OIML R 76-2{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">Testing Organizations</h1>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr><th>Code</th><th>Name</th><th>Accreditation No.</th><th>Country</th><th>Logo</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                {% for o in organizations %}
+                <tr>
+                    <td>{{ o.code }}</td>
+                    <td>{{ o.name }}</td>
+                    <td>{{ o.accreditation_no|default:"-" }}</td>
+                    <td>{{ o.country }}</td>
+                    <td>{% if o.logo %}Uploaded{% else %}-{% endif %}</td>
+                    <td>
+                        {% if perms.accounts.change_organization %}
+                        <a href="{% url 'accounts:organization_edit' o.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No organizations found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

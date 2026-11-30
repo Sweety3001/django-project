@@ -1,0 +1,28 @@
+<div class="mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h1 class="h4 mb-0">
+            {% if report %}
+            Test Session: {{ report.report_no }}
+            {% else %}
+            New OIML R 76-2 Test Session
+            {% endif %}
+        </h1>
+        {% if instrument %}
+        <span class="badge bg-light text-dark border">
+            Class {{ instrument.accuracy_class }} | Max {{ instrument.max_capacity }} {{ instrument.unit }} |
+            e={{ instrument.e }} | d={{ instrument.d }} | n={{ instrument.n }}
+        </span>
+        {% endif %}
+    </div>
+    <ul class="nav nav-pills nav-fill bg-white border rounded p-1 small">
+        {% for s in wizard_steps %}
+        <li class="nav-item">
+            {% if s.url %}
+            <a class="nav-link {% if s.active %}active{% endif %}" href="{{ s.url }}">{{ s.label }}</a>
+            {% else %}
+            <span class="nav-link {% if s.active %}active{% else %}disabled{% endif %}">{{ s.label }}</span>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+</div>

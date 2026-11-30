@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block title %}{% if object %}Edit {{ object.serial_no }}{% else %}Register Instrument{% endif %} | OIML R 76-2{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">{% if object %}Edit Instrument: {{ object }}{% else %}Register NAWI Instrument{% endif %}</h1>
+
+<div class="alert alert-info small">
+    <strong>OIML R 76-1 Validation:</strong> <code>n = Max / e</code>, Table 3 class limits, <code>Min</code> lower limits,
+    and <code>d / e</code> rules are automatically verified on save. Leave <code>n</code> blank to auto-calculate.
+</div>
+
+<form method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+    <div class="alert alert-danger">
+        <strong>OIML Parameter Validation Failed:</strong>
+        <ul class="mb-0">
+            {% for err in form.non_field_errors %}
+            <li>{{ err }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <div class="card p-4 mb-4">
+        {{ form|crispy }}
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">Partial Weighing Ranges (Multi-interval / Multiple Range)</div>
+        <div class="card-body">
+            {{ range_formset.management_form }}
+            {% if range_formset.non_form_errors %}
+            <div class="alert alert-danger">{{ range_formset.non_form_errors }}</div>
+            {% endif %}
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Index</th><th>Unit</th><th>Min</th><th>Max</th><th>d</th><th>e</th><th>n</th><th>Delete</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rform in range_formset %}
+                        <tr>
+                            {{ rform.id }}
+                            <td>{{ rform.range_index }}</td>
+                            <td>{{ rform.unit }}</td>
+                            <td>{{ rform.min_capacity }}</td>
+                            <td>{{ rform.max_capacity }}</td>
+                            <td>{{ rform.d }}</td>
+                            <td>{{ rform.e }}</td>
+                            <td>{{ rform.n }}</td>
+                            <td>{% if range_formset.can_delete %}{{ rform.DELETE }}{% endif %}</td>
+                        </tr>
+                        {% if rform.errors %}
+                        <tr>
+                            <td colspan="8" class="text-danger small">{{ rform.errors }}</td>
+                        </tr>
+                        {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Save Instrument</button>
+        <a href="{% url 'instruments:list' %}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+{% endblock %}

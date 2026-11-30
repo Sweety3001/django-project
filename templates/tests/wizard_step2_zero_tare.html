@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% load static crispy_forms_tags %}
+
+{% block title %}Step 2: Zero-Setting & Tare | OIML R 76-2{% endblock %}
+
+{% block content %}
+{% include "tests/_wizard_header.html" %}
+
+<form method="post" id="wizard-step2-form">
+    {% csrf_token %}
+
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Zero-Setting & Zero-Tracking (Clause A.4.2)</span>
+            <span class="small text-muted" id="zero-limit-badge">Tolerance: ± 0.25e / 0.5d</span>
+        </div>
+        <div class="card-body">
+            {{ zero_form|crispy }}
+            {{ zero_formset.management_form }}
+            <div class="table-responsive mt-3">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Check Type</th><th>Preload L</th><th>Indication I</th><th>ΔL</th>
+                            <th>E0</th><th>Verdict</th><th>Del</th>
+                        </tr>
+                    </thead>
+                    <tbody id="zero-tbody">
+                        {% for f in zero_formset %}
+                        <tr class="zero-row">
+                            {{ f.id }}
+                            <td>{{ f.check_type }}</td>
+                            <td>{{ f.preload_L }}</td>
+                            <td>{{ f.indication_I }}</td>
+                            <td>{{ f.delta_L }}</td>
+                            <td class="live-e0 font-monospace">-</td>
+                            <td class="live-status">-</td>
+                            <td>{{ f.DELETE }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <button type="button" id="add-zero-row" class="btn btn-sm btn-outline-secondary">+ Add Zero Check</button>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">Tare Accuracy & Net Weighing (Clause A.4.6)</div>
+        <div class="card-body">
+            {{ tare_form|crispy }}
+            {{ tare_formset.management_form }}
+            <div class="table-responsive mt-3">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Tare T</th><th>Dir</th><th>Step</th><th>Net L</th><th>I</th><th>ΔL</th>
+                            <th>E (I-L)</th><th>Ec</th><th>MPE</th><th>Verdict</th><th>Del</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tare-tbody">
+                        {% for f in tare_formset %}
+                        <tr class="tare-row">
+                            {{ f.id }}
+                            <td>{{ f.tare_value_T }}</td>
+                            <td>{{ f.direction }}</td>
+                            <td>{{ f.step_order }}</td>
+                            <td>{{ f.load_L }}</td>
+                            <td>{{ f.indication_I }}</td>
+                            <td>{{ f.delta_L }}</td>
+                            <td class="live-e font-monospace">-</td>
+                            <td class="live-ec font-monospace">-</td>
+                            <td class="live-mpe font-monospace">-</td>
+                            <td class="live-status">-</td>
+                            <td>{{ f.DELETE }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <button type="button" id="add-tare-row" class="btn btn-sm btn-outline-secondary">+ Add Tare Net Row</button>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between">
+        <a href="{% url 'tests:wizard_step1_edit' report.pk %}" class="btn btn-outline-secondary">Back to Step 1</a>
+        <div class="d-flex gap-2">
+            <button type="submit" name="action" value="save_stay" class="btn btn-outline-primary">Save</button>
+            <button type="submit" name="action" value="next" class="btn btn-primary">Save & Continue to Step 3</button>
+        </div>
+    </div>
+</form>
+
+<template id="zero-empty-row">
+    <tr class="zero-row">
+        {{ zero_formset.empty_form.id }}
+        <td>{{ zero_formset.empty_form.check_type }}</td>
+        <td>{{ zero_formset.empty_form.preload_L }}</td>
+        <td>{{ zero_formset.empty_form.indication_I }}</td>
+        <td>{{ zero_formset.empty_form.delta_L }}</td>
+        <td class="live-e0 font-monospace">-</td>
+        <td class="live-status">-</td>
+        <td>{{ zero_formset.empty_form.DELETE }}</td>
+    </tr>
+</template>
+
+<template id="tare-empty-row">
+    <tr class="tare-row">
+        {{ tare_formset.empty_form.id }}
+        <td>{{ tare_formset.empty_form.tare_value_T }}</td>
+        <td>{{ tare_formset.empty_form.direction }}</td>
+        <td>{{ tare_formset.empty_form.step_order }}</td>
+        <td>{{ tare_formset.empty_form.load_L }}</td>
+        <td>{{ tare_formset.empty_form.indication_I }}</td>
+        <td>{{ tare_formset.empty_form.delta_L }}</td>
+        <td class="live-e font-monospace">-</td>
+        <td class="live-ec font-monospace">-</td>
+        <td class="live-mpe font-monospace">-</td>
+        <td class="live-status">-</td>
+        <td>{{ tare_formset.empty_form.DELETE }}</td>
+    </tr>
+</template>
+
+<script src="{% static 'js/oiml_wizard.js' %}"></script>
+<script>
+(function () {
+    const formEl = document.getElementById("wizard-step2-form");
+    function collect() {
+        const zero_rows = Array.from(document.querySelectorAll("#zero-tbody tr.zero-row")).map((tr) => ({
+            preload_L: tr.querySelector("[name$='-preload_L']")?.value,
+            indication_I: tr.querySelector("[name$='-indication_I']")?.value,
+            delta_L: tr.querySelector("[name$='-delta_L']")?.value,
+        }));
+        const tare_rows = Array.from(document.querySelectorAll("#tare-tbody tr.tare-row")).map((tr) => ({
+            load_L: tr.querySelector("[name$='-load_L']")?.value,
+            indication_I: tr.querySelector("[name$='-indication_I']")?.value,
+            delta_L: tr.querySelector("[name$='-delta_L']")?.value,
+        }));
+        return { zero_rows, tare_rows };
+    }
+    function render(data, badgeHtml) {
+        document.getElementById("zero-limit-badge").textContent = `Allowed Limit: ± ${data.limit}`;
+        const zTrs = document.querySelectorAll("#zero-tbody tr.zero-row");
+        (data.zero_rows || []).forEach((r, idx) => {
+            const tr = zTrs[idx];
+            if (!tr) return;
+            tr.querySelector(".live-e0").textContent = r.zero_error_E0 ?? "-";
+            tr.querySelector(".live-status").innerHTML = badgeHtml(r.status);
+        });
+        const tTrs = document.querySelectorAll("#tare-tbody tr.tare-row");
+        (data.tare_rows || []).forEach((r, idx) => {
+            const tr = tTrs[idx];
+            if (!tr) return;
+            tr.querySelector(".live-e").textContent = r.raw_error_E ?? "-";
+            tr.querySelector(".live-ec").textContent = r.net_error ?? "-";
+            tr.querySelector(".live-mpe").textContent = r.mpe_limit ?? "-";
+            tr.querySelector(".live-status").innerHTML = badgeHtml(r.status);
+        });
+    }
+    const trigger = window.bindLivePreview(formEl, "{{ preview_url }}", collect, render);
+    window.initDynamicFormset("zero", "zero-tbody", "zero-empty-row", "add-zero-row", trigger);
+    window.initDynamicFormset("tare", "tare-tbody", "tare-empty-row", "add-tare-row", trigger);
+})();
+</script>
+{% endblock %}

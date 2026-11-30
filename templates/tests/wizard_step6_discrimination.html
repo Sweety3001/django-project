@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Step 6: Discrimination | OIML R 76-2{% endblock %}
+
+{% block content %}
+{% include "tests/_wizard_header.html" %}
+
+<form method="post" id="wizard-step6-form">
+    {% csrf_token %}
+    <div class="card mb-4">
+        <div class="card-header">
+            Discrimination Test (Clause 3.8 / A.4.8 — Mode: <strong>{{ indication_type }}</strong>)
+        </div>
+        <div class="card-body">
+            {{ formset.management_form }}
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Base Load L</th><th>Extra Load</th>
+                            <th>Before I</th><th>After I</th>
+                            <th>Disp. (mm)</th><th>Full MPE Disp. (mm)</th>
+                            <th>Observed Change</th><th>MPE</th><th>Verdict</th><th>Del</th>
+                        </tr>
+                    </thead>
+                    <tbody id="disc-tbody">
+                        {% for f in formset %}
+                        <tr class="disc-row">
+                            {{ f.id }}
+                            <td>{{ f.base_load_L }}</td>
+                            <td>{{ f.extra_load_added }}</td>
+                            <td>{{ f.indication_before_I }}</td>
+                            <td>{{ f.indication_after_I }}</td>
+                            <td>{{ f.displacement_mm }}</td>
+                            <td>{{ f.full_mpe_displacement_mm }}</td>
+                            <td class="live-change font-monospace">-</td>
+                            <td class="live-mpe font-monospace">-</td>
+                            <td class="live-status">-</td>
+                            <td>{{ f.DELETE }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <button type="button" id="add-disc-row" class="btn btn-sm btn-outline-secondary">+ Add Base Load</button>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between">
+        <a href="{% url 'tests:wizard_step5' report.pk %}" class="btn btn-outline-secondary">Back to Step 5</a>
+        <div class="d-flex gap-2">
+            <button type="submit" name="action" value="save_stay" class="btn btn-outline-primary">Save</button>
+            <button type="submit" name="action" value="next" class="btn btn-primary">Save & Review Session (Step 7)</button>
+        </div>
+    </div>
+</form>
+
+<template id="disc-empty-row">
+    <tr class="disc-row">
+        {{ formset.empty_form.id }}
+        <td>{{ formset.empty_form.base_load_L }}</td>
+        <td>{{ formset.empty_form.extra_load_added }}</td>
+        <td>{{ formset.empty_form.indication_before_I }}</td>
+        <td>{{ formset.empty_form.indication_after_I }}</td>
+        <td>{{ formset.empty_form.displacement_mm }}</td>
+        <td>{{ formset.empty_form.full_mpe_displacement_mm }}</td>
+        <td class="live-change font-monospace">-</td>
+        <td class="live-mpe font-monospace">-</td>
+        <td class="live-status">-</td>
+        <td>{{ formset.empty_form.DELETE }}</td>
+    </tr>
+</template>
+
+<script src="{% static 'js/oiml_wizard.js' %}"></script>
+<script>
+(function () {
+    const formEl = document.getElementById("wizard-step6-form");
+    function collect() {
+        const rows = Array.from(document.querySelectorAll("#disc-tbody tr.disc-row")).map((tr) => ({
+            base_load_L: tr.querySelector("[name$='-base_load_L']")?.value,
+            extra_load_added: tr.querySelector("[name$='-extra_load_added']")?.value,
+            indication_before_I: tr.querySelector("[name$='-indication_before_I']")?.value || null,
+            indication_after_I: tr.querySelector("[name$='-indication_after_I']")?.value || null,
+            displacement_mm: tr.querySelector("[name$='-displacement_mm']")?.value || null,
+            full_mpe_displacement_mm: tr.querySelector("[name$='-full_mpe_displacement_mm']")?.value || null,
+        }));
+        return { rows };
+    }
+    function render(data, badgeHtml) {
+        const trs = document.querySelectorAll("#disc-tbody tr.disc-row");
+        (data.rows || []).forEach((r, idx) => {
+            const tr = trs[idx];
+            if (!tr) return;
+            tr.querySelector(".live-change").textContent = r.observed_change ?? "-";
+            tr.querySelector(".live-mpe").textContent = r.mpe_limit ?? "-";
+            tr.querySelector(".live-status").innerHTML = badgeHtml(r.status);
+        });
+    }
+    const trigger = window.bindLivePreview(formEl, "{{ preview_url }}", collect, render);
+    window.initDynamicFormset("disc", "disc-tbody", "disc-empty-row", "add-disc-row", trigger);
+})();
+</script>
+{% endblock %}

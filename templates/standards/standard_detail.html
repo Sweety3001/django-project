@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}{{ standard.identifier }} | OIML R 76-2{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h3 mb-1">{{ standard.identifier }} ({{ standard.get_weight_class_display }})</h1>
+        <p class="text-muted mb-0">{{ standard.description }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        {% if perms.standards.change_referencestandard %}
+        <a href="{% url 'standards:edit' standard.pk %}" class="btn btn-outline-primary">Edit</a>
+        {% endif %}
+        <a href="{% url 'standards:list' %}" class="btn btn-outline-secondary">Back to List</a>
+    </div>
+</div>
+
+<div class="card p-3">
+    <dl class="row mb-0">
+        <dt class="col-sm-3">Organization</dt><dd class="col-sm-9">{{ standard.organization }}</dd>
+        <dt class="col-sm-3">Weight Class</dt><dd class="col-sm-9">{{ standard.get_weight_class_display }}</dd>
+        <dt class="col-sm-3">Nominal Range</dt><dd class="col-sm-9">{{ standard.nominal_range_desc }}</dd>
+        <dt class="col-sm-3">Certificate No.</dt><dd class="col-sm-9">{{ standard.certificate_no }}</dd>
+        <dt class="col-sm-3">Calibrated By</dt><dd class="col-sm-9">{{ standard.calibrated_by|default:"-" }}</dd>
+        <dt class="col-sm-3">Calibration / Expiry</dt>
+        <dd class="col-sm-9">
+            {{ standard.calibration_date }} to {{ standard.expiry_date }}
+            {% if is_expired %}
+            <span class="badge bg-danger ms-2">Expired</span>
+            {% else %}
+            <span class="badge bg-success ms-2">Valid</span>
+            {% endif %}
+        </dd>
+    </dl>
+</div>
+{% endblock %}

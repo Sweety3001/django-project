@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Reference Weights | OIML R 76-2{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 m-0">Reference Standard Weights</h1>
+    {% if perms.standards.add_referencestandard %}
+    <a href="{% url 'standards:create' %}" class="btn btn-primary">Add Reference Weight Set</a>
+    {% endif %}
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <input type="search" name="q" value="{{ search_query }}" class="form-control" placeholder="Search ID, description, certificate no.">
+    </div>
+    <div class="col-md-3">
+        <select name="weight_class" class="form-select">
+            <option value="">All Weight Classes</option>
+            {% for val, label in weight_classes %}
+            <option value="{{ val }}" {% if selected_class == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-2">
+        <select name="status" class="form-select">
+            <option value="">All Status</option>
+            <option value="valid" {% if selected_status == 'valid' %}selected{% endif %}>Valid</option>
+            <option value="expired" {% if selected_status == 'expired' %}selected{% endif %}>Expired</option>
+        </select>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-outline-secondary">Filter</button>
+        <a href="{% url 'standards:list' %}" class="btn btn-link">Reset</a>
+    </div>
+</form>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Identifier</th>
+                    <th>Class</th>
+                    <th>Nominal Range</th>
+                    <th>Certificate No.</th>
+                    <th>Expiry Date</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in standards %}
+                <tr>
+                    <td><a href="{% url 'standards:detail' s.pk %}">{{ s.identifier }}</a></td>
+                    <td>{{ s.get_weight_class_display }}</td>
+                    <td>{{ s.nominal_range_desc }}</td>
+                    <td>{{ s.certificate_no }}</td>
+                    <td>{{ s.expiry_date }}</td>
+                    <td>
+                        {% if s.expiry_date < today %}
+                        <span class="badge bg-danger">Expired</span>
+                        {% else %}
+                        <span class="badge bg-success">Valid</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if perms.standards.change_referencestandard %}
+                        <a href="{% url 'standards:edit' s.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No reference standards found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

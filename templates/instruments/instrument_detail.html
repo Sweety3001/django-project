@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}{{ instrument }} | OIML R 76-2{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h3 mb-1">{{ instrument.make }} {{ instrument.model_name }}</h1>
+        <p class="text-muted mb-0">S/N: {{ instrument.serial_no }} | Class {{ instrument.accuracy_class }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        {% if perms.instruments.change_instrument %}
+        <a href="{% url 'instruments:edit' instrument.pk %}" class="btn btn-outline-primary">Edit</a>
+        {% endif %}
+        <a href="{% url 'instruments:list' %}" class="btn btn-outline-secondary">Back to List</a>
+    </div>
+</div>
+
+<div class="card p-3 mb-4">
+    <dl class="row mb-0">
+        <dt class="col-sm-3">Accuracy Class</dt><dd class="col-sm-9">Class {{ instrument.accuracy_class }}</dd>
+        <dt class="col-sm-3">Type Approval No.</dt><dd class="col-sm-9">{{ instrument.type_approval_no|default:"-" }}</dd>
+        <dt class="col-sm-3">Indication / Range Mode</dt><dd class="col-sm-9">{{ instrument.get_indication_type_display }} / {{ instrument.get_range_mode_display }}</dd>
+        <dt class="col-sm-3">Max / Min Capacity</dt><dd class="col-sm-9">{{ instrument.max_capacity }} {{ instrument.unit }} / {{ instrument.min_capacity }} {{ instrument.unit }}</dd>
+        <dt class="col-sm-3">Intervals (e / d / n)</dt><dd class="col-sm-9">e = {{ instrument.e }} {{ instrument.unit }}, d = {{ instrument.d }} {{ instrument.unit }}, n = {{ instrument.n }}</dd>
+        <dt class="col-sm-3">Temperature Range</dt><dd class="col-sm-9">{{ instrument.temp_min_c }} °C to {{ instrument.temp_max_c }} °C</dd>
+        <dt class="col-sm-3">Power / Supports</dt><dd class="col-sm-9">{{ instrument.get_power_type_display }} ({{ instrument.nominal_voltage_v|default:"-" }} V) / {{ instrument.support_points_count }} supports</dd>
+    </dl>
+</div>
+
+{% if instrument.ranges.all %}
+<div class="card">
+    <div class="card-header">Partial Weighing Ranges</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead>
+                <tr><th>#</th><th>Min</th><th>Max</th><th>d</th><th>e</th><th>n</th></tr>
+            </thead>
+            <tbody>
+                {% for r in instrument.ranges.all %}
+                <tr>
+                    <td>{{ r.range_index }}</td>
+                    <td>{{ r.min_capacity }} {{ r.unit }}</td>
+                    <td>{{ r.max_capacity }} {{ r.unit }}</td>
+                    <td>{{ r.d }} {{ r.unit }}</td>
+                    <td>{{ r.e }} {{ r.unit }}</td>
+                    <td>{{ r.n }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -17,10 +17,17 @@ Including another URLconf
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
+from django.views.generic import RedirectView
 
 urlpatterns = [
+    path('', RedirectView.as_view(pattern_name='reports:list', permanent=False), name='home'),
     path('admin/', admin.site.urls),
+    path('accounts/', include('apps.accounts.urls')),
+    path('instruments/', include('apps.instruments.urls')),
+    path('standards/', include('apps.standards.urls')),
+    path('reports/', include('apps.reports.urls')),
+    path('reports/', include('apps.tests.urls')),
 ]
 
 if settings.DEBUG:

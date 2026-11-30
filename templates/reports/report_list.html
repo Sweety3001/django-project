@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Test Reports | OIML R 76-2{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 m-0">NAWI Test Reports</h1>
+    {% if perms.reports.add_testreport %}
+    <div class="d-flex gap-2">
+        <a href="{% url 'tests:wizard_start' %}" class="btn btn-primary">New Test Session (Wizard)</a>
+        <a href="{% url 'reports:create' %}" class="btn btn-outline-secondary">Quick Header Only</a>
+    </div>
+    {% endif %}
+</div>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Report No</th>
+                    <th>Instrument</th>
+                    <th>Applicant</th>
+                    <th>Status</th>
+                    <th>Verdict</th>
+                    <th>Tester</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in reports %}
+                <tr>
+                    <td><a href="{% url 'reports:detail' r.pk %}">{{ r.report_no }}</a></td>
+                    <td>{{ r.instrument }}</td>
+                    <td>{{ r.applicant }}</td>
+                    <td><span class="badge bg-info text-dark">{{ r.get_status_display }}</span></td>
+                    <td>{{ r.get_overall_verdict_display }}</td>
+                    <td>{{ r.tester.username }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No test reports found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% load static crispy_forms_tags %}
+
+{% block title %}Step 3: Weighing Performance | OIML R 76-2{% endblock %}
+
+{% block content %}
+{% include "tests/_wizard_header.html" %}
+
+<form method="post" id="wizard-step3-form">
+    {% csrf_token %}
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Weighing Performance (Clause A.4.4)</span>
+            <span id="weighing-summary" class="small">Verdict: -</span>
+        </div>
+        <div class="card-body">
+            <div class="row mb-3">{{ form|crispy }}</div>
+            {{ formset.management_form }}
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Step</th><th>Direction</th><th>Load L</th><th>Point Type</th><th>Indication I</th><th>ΔL</th>
+                            <th>Raw E</th><th>Corrected Ec</th><th>MPE (±)</th><th>Verdict</th><th>Del</th>
+                        </tr>
+                    </thead>
+                    <tbody id="weighing-tbody">
+                        {% for f in formset %}
+                        <tr class="weighing-row">
+                            {{ f.id }}
+                            <td>{{ f.step_order }}</td>
+                            <td>{{ f.direction }}</td>
+                            <td>{{ f.load_L }}</td>
+                            <td class="live-point-label small text-muted">-</td>
+                            <td>{{ f.indication_I }}</td>
+                            <td>{{ f.delta_L }}</td>
+                            <td class="live-e font-monospace">-</td>
+                            <td class="live-ec font-monospace">-</td>
+                            <td class="live-mpe font-monospace">-</td>
+                            <td class="live-status">-</td>
+                            <td>{{ f.DELETE }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" id="add-weighing-row" class="btn btn-sm btn-outline-secondary">+ Add Load Row</button>
+                <button type="button" id="propose-loads-btn" class="btn btn-sm btn-outline-info">Propose Standard OIML Loads (10 Steps)</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between">
+        <a href="{% url 'tests:wizard_step2' report.pk %}" class="btn btn-outline-secondary">Back to Step 2</a>
+        <div class="d-flex gap-2">
+            <button type="submit" name="action" value="save_stay" class="btn btn-outline-primary">Save</button>
+            <button type="submit" name="action" value="next" class="btn btn-primary">Save & Continue to Step 4</button>
+        </div>
+    </div>
+</form>
+
+<template id="weighing-empty-row">
+    <tr class="weighing-row">
+        {{ formset.empty_form.id }}
+        <td>{{ formset.empty_form.step_order }}</td>
+        <td>{{ formset.empty_form.direction }}</td>
+        <td>{{ formset.empty_form.load_L }}</td>
+        <td class="live-point-label small text-muted">-</td>
+        <td>{{ formset.empty_form.indication_I }}</td>
+        <td>{{ formset.empty_form.delta_L }}</td>
+        <td class="live-e font-monospace">-</td>
+        <td class="live-ec font-monospace">-</td>
+        <td class="live-mpe font-monospace">-</td>
+        <td class="live-status">-</td>
+        <td>{{ formset.empty_form.DELETE }}</td>
+    </tr>
+</template>
+
+<script src="{% static 'js/oiml_wizard.js' %}"></script>
+<script>
+(function () {
+    const formEl = document.getElementById("wizard-step3-form");
+    const loadLabels = {{ load_labels_json|default:"{}"|safe }};
+    function updatePointLabels() {
+        document.querySelectorAll("#weighing-tbody tr.weighing-row").forEach((tr) => {
+            const val = tr.querySelector("[name$='-load_L']")?.value?.trim();
+            const cell = tr.querySelector(".live-point-label");
+            if (cell) cell.textContent = loadLabels[val] || "-";
+        });
+    }
+    function collect() {
+        updatePointLabels();
+        const initial_zero_E0 = document.getElementById("id_hdr-initial_zero_E0")?.value || "0";
+        const rows = Array.from(document.querySelectorAll("#weighing-tbody tr.weighing-row")).map((tr) => ({
+            load_L: tr.querySelector("[name$='-load_L']")?.value,
+            indication_I: tr.querySelector("[name$='-indication_I']")?.value,
+            delta_L: tr.querySelector("[name$='-delta_L']")?.value,
+        }));
+        return { initial_zero_E0, rows };
+    }
+    function render(data, badgeHtml) {
+        const trs = document.querySelectorAll("#weighing-tbody tr.weighing-row");
+        (data.rows || []).forEach((r, idx) => {
+            const tr = trs[idx];
+            if (!tr) return;
+            tr.querySelector(".live-e").textContent = r.raw_error_E ?? "-";
+            tr.querySelector(".live-ec").textContent = r.net_error ?? "-";
+            tr.querySelector(".live-mpe").textContent = r.mpe_limit ?? "-";
+            tr.querySelector(".live-status").innerHTML = badgeHtml(r.status);
+        });
+        const s = data.summary || {};
+        document.getElementById("weighing-summary").innerHTML =
+            `Max |E|: <strong>${s.max_abs_error ?? "-"}</strong> | ${badgeHtml(s.verdict)}`;
+    }
+    const trigger = window.bindLivePreview(formEl, "{{ preview_url }}", collect, render);
+    window.initDynamicFormset("weighing", "weighing-tbody", "weighing-empty-row", "add-weighing-row", trigger);
+
+    const proposeBtn = document.getElementById("propose-loads-btn");
+    proposeBtn?.addEventListener("click", async function () {
+        const resp = await fetch("{{ propose_url }}?steps=10");
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const tbody = document.getElementById("weighing-tbody");
+        const tpl = document.getElementById("weighing-empty-row");
+        const totalInput = document.getElementById("id_weighing-TOTAL_FORMS");
+        // Mark any existing persisted rows for deletion and append fresh proposed rows
+        tbody.querySelectorAll("tr.weighing-row").forEach((tr) => {
+            const idInput = tr.querySelector("[name$='-id']");
+            const delBox = tr.querySelector("[name$='-DELETE']");
+            if (idInput && idInput.value && delBox) {
+                delBox.checked = true;
+                tr.style.display = "none";
+            } else {
+                tr.remove();
+            }
+        });
+        let idx = Array.from(tbody.querySelectorAll("tr.weighing-row")).length;
+        (data.rows || []).forEach((item) => {
+            const html = tpl.innerHTML.replaceAll("__prefix__", String(idx));
+            const temp = document.createElement("tbody");
+            temp.innerHTML = html.trim();
+            const tr = temp.firstElementChild;
+            tr.querySelector("[name$='-step_order']").value = String(item.step_order);
+            tr.querySelector("[name$='-direction']").value = item.direction;
+            tr.querySelector("[name$='-load_L']").value = item.load_L;
+            loadLabels[item.load_L] = item.label;
+            tbody.appendChild(tr);
+            idx += 1;
+        });
+        totalInput.value = String(idx);
+        if (typeof trigger === "function") trigger();
+    });
+    updatePointLabels();
+})();
+</script>
+{% endblock %}
