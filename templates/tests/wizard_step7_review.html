@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Step 7: Session Review & Submit | OIML R 76-2{% endblock %}
+
+{% block content %}
+{% include "tests/_wizard_header.html" %}
+
+{% if expired_standards %}
+<div class="alert alert-warning">
+    <strong>Warning:</strong> One or more linked reference standards were expired as of {{ report.test_start_date }}:
+    {% for link in expired_standards %}{{ link.reference_standard.identifier }} (exp {{ link.expiry_date_snapshot }}){% if not forloop.last %}, {% endif %}{% endfor %}.
+</div>
+{% endif %}
+
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Overall Test Session Summary</span>
+        <span class="badge {% if report.overall_verdict == 'PASS' %}bg-success{% elif report.overall_verdict == 'FAIL' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+            {{ report.overall_verdict }}
+        </span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Test Module</th>
+                    <th>Status</th>
+                    <th>Max Observed Error / Spread</th>
+                    <th>Applicable MPE</th>
+                    <th>Remarks</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for v in verdicts %}
+                <tr>
+                    <td>{{ v.get_test_code_display }}</td>
+                    <td>
+                        <span class="badge {% if v.status == 'PASS' %}bg-success{% elif v.status == 'FAIL' %}bg-danger{% else %}bg-secondary{% endif %}">
+                            {{ v.status }}
+                        </span>
+                    </td>
+                    <td class="font-monospace">{{ v.max_observed_error|default:"-" }}</td>
+                    <td class="font-monospace">{{ v.applicable_mpe|default:"-" }}</td>
+                    <td class="small text-muted">{{ v.remarks|default:"-" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-3">No tests evaluated yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="alert alert-secondary small mb-4">
+    <strong>Extended Environmental &amp; Endurance Tests (Not implemented):</strong>
+    Temperature (A.5.3), Voltage Variations (A.5.4), Creep &amp; Zero Return (A.4.11), and Span Stability (B.4)
+    are not implemented in this workflow and are recorded as <code>NA</code> ("Not implemented").
+</div>
+
+<div class="d-flex justify-content-between">
+    <a href="{% if is_non_self %}{% url 'tests:wizard_sensitivity' report.pk %}{% else %}{% url 'tests:wizard_step6' report.pk %}{% endif %}" class="btn btn-outline-secondary">Back to Previous Step</a>
+    <div class="d-flex gap-2">
+        <a href="{% url 'reports:detail' report.pk %}" class="btn btn-outline-primary">View Report Detail</a>
+        {% if perms.reports.submit_testreport %}
+        <form method="post" class="m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-success">Submit Session for Review</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

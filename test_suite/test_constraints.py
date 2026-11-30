@@ -332,10 +332,10 @@ class TestReportAndVerdictConstraints:
                 expiry_date_snapshot=std.expiry_date,
             )
 
-        report_models.TestVerdict.objects.create(
+        report_models.TestVerdict.objects.update_or_create(
             report=report,
             test_code=report_models.TestVerdict.TestCode.SENSITIVITY,
-            status=VerdictStatus.PASS,
+            defaults={"status": VerdictStatus.PASS},
         )
         with pytest.raises(IntegrityError), transaction.atomic():
             report_models.TestVerdict.objects.create(

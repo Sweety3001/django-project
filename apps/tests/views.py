@@ -32,6 +32,7 @@ from apps.tests.forms import (
     DiscriminationTestForm,
     EccentricityTestForm,
     RepeatabilityTestForm,
+    SensitivityTestForm,
     TareTestForm,
     WeighingPerformanceTestForm,
     ZeroSettingTestForm,
@@ -43,6 +44,8 @@ from apps.tests.models import (
     EccentricityTest,
     RepeatabilityRow,
     RepeatabilityTest,
+    SensitivityRow,
+    SensitivityTest,
     TareLoadRow,
     TareTest,
     WeighingLoadRow,
@@ -54,6 +57,7 @@ from apps.tests.services import (
     evaluate_and_save_discrimination,
     evaluate_and_save_eccentricity,
     evaluate_and_save_repeatability,
+    evaluate_and_save_sensitivity,
     evaluate_and_save_weighing,
     evaluate_and_save_zero_and_tare,
     format_decimal,
@@ -66,23 +70,27 @@ from oiml.errors import compute_pre_rounding_indication
 from oiml.evaluators import (
     DiscriminationCheckInput,
     EvaluationError,
+    SensitivityCheckInput,
     compute_zero_and_tare_limits,
     evaluate_discrimination,
+    evaluate_sensitivity,
 )
 from oiml.loads import propose_weighing_schedule
 from oiml.mpe import VerificationStage, mpe
 
 
-def _wizard_steps_meta(report: TestReport | None, current_step: int) -> list[dict]:
-    steps = [
+def _wizard_steps_meta(report: TestReport | None, current_step: int | str) -> list[dict]:
+    steps: list[tuple[int | str, str, str]] = [
         (1, "1. Instrument & Conditions", "tests:wizard_step1_edit"),
         (2, "2. Zero & Tare", "tests:wizard_step2"),
         (3, "3. Weighing Performance", "tests:wizard_step3"),
         (4, "4. Eccentricity", "tests:wizard_step4"),
         (5, "5. Repeatability", "tests:wizard_step5"),
         (6, "6. Discrimination", "tests:wizard_step6"),
-        (7, "7. Review & Submit", "tests:wizard_step7"),
     ]
+    if report is not None and report.instrument.indication_type == Instrument.IndicationType.NON_SELF:
+        steps.append(("6b", "6b. Sensitivity", "tests:wizard_sensitivity"))
+    steps.append((7, "7. Review & Submit", "tests:wizard_step7"))
     items = []
     for num, label, url_name in steps:
         url = reverse(url_name, kwargs={"report_id": report.pk}) if report else None
@@ -621,6 +629,8 @@ class WizardStep6DiscriminationView(_EditableReportWizardMixin, View):
                 evaluate_and_save_discrimination(self.report, disc_test)
             if request.POST.get("action") == "save_stay":
                 return redirect("tests:wizard_step6", report_id=self.report.pk)
+            if self.report.instrument.indication_type == Instrument.IndicationType.NON_SELF:
+                return redirect("tests:wizard_sensitivity", report_id=self.report.pk)
             return redirect("tests:wizard_step7", report_id=self.report.pk)
 
         ctx = self._base_context(6)
@@ -630,6 +640,90 @@ class WizardStep6DiscriminationView(_EditableReportWizardMixin, View):
                 "formset": formset,
                 "disc_test": disc_test,
                 "indication_type": get_oiml_indication_type(self.report.instrument),
+            }
+        )
+        return render(request, self.template_name, ctx)
+
+
+# ---------------------------------------------------------------------------
+# Step 6b: Sensitivity (Clause 6.1, A.4.9 — Non-self-indicating only)
+# ---------------------------------------------------------------------------
+
+
+class WizardStepSensitivityView(_EditableReportWizardMixin, View):
+    permission_required = ("r76_tests.change_sensitivitytest",)
+    step_kind = "sensitivity"
+    template_name = "tests/wizard_sensitivity.html"
+
+    def dispatch(self, request: HttpRequest, *args, **kwargs):
+        resp = super().dispatch(request, *args, **kwargs)
+        if getattr(self, "report", None) is not None and (
+            self.report.instrument.indication_type != Instrument.IndicationType.NON_SELF
+        ):
+            raise PermissionDenied("Sensitivity test applies only to non-self-indicating instruments.")
+        return resp
+
+    def _make_formset(self, sens_test: SensitivityTest, data=None):
+        has_rows = sens_test.rows.exists()
+        initial = []
+        if not has_rows:
+            inst = self.report.instrument
+            stage = get_oiml_stage(self.report)
+            for bl in (Decimal("0"), inst.max_capacity):
+                extra_mpe = mpe(bl, inst.e, inst.accuracy_class, stage)
+                initial.append(
+                    {
+                        "base_load_L": format_decimal(bl),
+                        "extra_load_mpe": format_decimal(extra_mpe),
+                        "min_required_mm": "2.0",
+                    }
+                )
+        fs_cls = inlineformset_factory(
+            SensitivityTest,
+            SensitivityRow,
+            fields=[
+                "base_load_L",
+                "extra_load_mpe",
+                "midpoint_before_mm",
+                "midpoint_after_mm",
+                "min_required_mm",
+            ],
+            extra=0 if has_rows else len(initial),
+            can_delete=True,
+        )
+        return fs_cls(data, instance=sens_test, prefix="sens", initial=initial)
+
+    def get(self, request: HttpRequest, report_id: int) -> HttpResponse:
+        sens_test, _ = SensitivityTest.objects.get_or_create(report=self.report)
+        ctx = self._base_context("6b")
+        ctx.update(
+            {
+                "form": SensitivityTestForm(instance=sens_test, prefix="hdr"),
+                "formset": self._make_formset(sens_test),
+                "sens_test": sens_test,
+            }
+        )
+        return render(request, self.template_name, ctx)
+
+    def post(self, request: HttpRequest, report_id: int) -> HttpResponse:
+        sens_test, _ = SensitivityTest.objects.get_or_create(report=self.report)
+        form = SensitivityTestForm(request.POST, instance=sens_test, prefix="hdr")
+        formset = self._make_formset(sens_test, data=request.POST)
+
+        if form.is_valid() and formset.is_valid():
+            with transaction.atomic():
+                formset.save()
+                evaluate_and_save_sensitivity(self.report, sens_test)
+            if request.POST.get("action") == "save_stay":
+                return redirect("tests:wizard_sensitivity", report_id=self.report.pk)
+            return redirect("tests:wizard_step7", report_id=self.report.pk)
+
+        ctx = self._base_context("6b")
+        ctx.update(
+            {
+                "form": form,
+                "formset": formset,
+                "sens_test": sens_test,
             }
         )
         return render(request, self.template_name, ctx)
@@ -663,6 +757,8 @@ class WizardStep7ReviewView(_EditableReportWizardMixin, View):
                 "ecc_test": getattr(self.report, "eccentricity_test", None),
                 "rep_test": getattr(self.report, "repeatability_test", None),
                 "disc_test": getattr(self.report, "discrimination_test", None),
+                "sens_test": getattr(self.report, "sensitivity_test", None),
+                "is_non_self": self.report.instrument.indication_type == Instrument.IndicationType.NON_SELF,
             }
         )
         return render(request, self.template_name, ctx)
@@ -808,6 +904,47 @@ class WizardPreviewView(TesterRequiredMixin, View):
                         {
                             "index": idx,
                             "observed_change": format_decimal(chk.observed_change),
+                            "mpe_limit": format_decimal(chk.mpe_at_load),
+                            "is_pass": chk.is_pass,
+                            "status": "PASS" if chk.is_pass else "FAIL",
+                        }
+                    )
+                except EvaluationError as exc:
+                    out.append({"index": idx, "status": "ERROR", "error": str(exc)})
+            return JsonResponse({"rows": out})
+
+        if step_kind == "sensitivity":
+            out = []
+            for idx, r in enumerate(rows):
+                bl = r.get("base_load_L")
+                extra = r.get("extra_load_mpe")
+                b_mm = r.get("midpoint_before_mm")
+                a_mm = r.get("midpoint_after_mm")
+                m_mm = r.get("min_required_mm")
+                if any(v in (None, "") for v in (bl, extra, b_mm, a_mm, m_mm)):
+                    out.append({"index": idx, "status": "EMPTY"})
+                    continue
+                try:
+                    res = evaluate_sensitivity(
+                        checks=[
+                            SensitivityCheckInput(
+                                base_load_L=str(bl),
+                                extra_load_added=str(extra),
+                                midpoint_before_mm=str(b_mm),
+                                midpoint_after_mm=str(a_mm),
+                                min_required_displacement_mm=str(m_mm),
+                            )
+                        ],
+                        e=inst.e,
+                        accuracy_class=inst.accuracy_class,
+                        stage=stage,
+                        strict=False,
+                    )
+                    chk = res.check_results[0]
+                    out.append(
+                        {
+                            "index": idx,
+                            "displacement_mm": format_decimal(chk.displacement_mm),
                             "mpe_limit": format_decimal(chk.mpe_at_load),
                             "is_pass": chk.is_pass,
                             "status": "PASS" if chk.is_pass else "FAIL",

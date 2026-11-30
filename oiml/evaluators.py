@@ -931,6 +931,7 @@ class SensitivityResult:
     check_results: tuple[SensitivityCheckResult, ...]
     mpe_used: Decimal
     verdict: Verdict
+    remarks: tuple[str, ...] = ()
 
 
 def evaluate_sensitivity(
@@ -939,6 +940,7 @@ def evaluate_sensitivity(
     accuracy_class: AccuracyClass | str,
     stage: VerificationStage | str = VerificationStage.VERIFICATION,
     min_extra_load_floor: Decimal | int | str = Decimal("0"),
+    strict: bool = True,
 ) -> SensitivityResult:
     """Evaluate sensitivity of a non-self-indicating instrument (Clause 6.1, A.4.9).
 
@@ -946,9 +948,13 @@ def evaluate_sensitivity(
     an extra load equal to ``max(|mpe(L)|, min_extra_load_floor)`` (e.g. >= 1 mg)
     must produce a permanent midpoint displacement >= ``min_required_displacement_mm``.
     """
+    issues: list[str] = []
     distinct_loads = {_to_eval_decimal(c.base_load_L, "base_load_L") for c in checks}
     if len(distinct_loads) < 2:
-        raise EvaluationError("Sensitivity test requires at least 2 different base loads (e.g., 0 and Max).")
+        msg = "Sensitivity test requires at least 2 different base loads (e.g., 0 and Max)."
+        if strict:
+            raise EvaluationError(msg)
+        issues.append(msg)
 
     e_dec = _to_eval_decimal(e, "e")
     floor_dec = _to_eval_decimal(min_extra_load_floor, "min_extra_load_floor")
@@ -982,10 +988,26 @@ def evaluate_sensitivity(
             )
         )
 
+    if not results:
+        return SensitivityResult(
+            check_results=(),
+            mpe_used=Decimal("0"),
+            verdict=Verdict.INCOMPLETE,
+            remarks=tuple(issues),
+        )
+
     mpe_used = max(r.mpe_at_load for r in results)
-    verdict = Verdict.PASS if all(r.is_pass for r in results) else Verdict.FAIL
+    all_pass = all(r.is_pass for r in results)
+    if not all_pass:
+        verdict = Verdict.FAIL
+    elif issues:
+        verdict = Verdict.INCOMPLETE
+    else:
+        verdict = Verdict.PASS
+
     return SensitivityResult(
         check_results=tuple(results),
         mpe_used=mpe_used,
         verdict=verdict,
+        remarks=tuple(issues),
     )

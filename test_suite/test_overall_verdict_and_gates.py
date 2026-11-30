@@ -96,11 +96,20 @@ def _create_report(gate_env, report_no: str, inst: Instrument, mode: str) -> rep
 @pytest.mark.django_db
 class TestMandatoryVerdictSeedingAndOverall:
     def test_report_creation_seeds_mandatory_verdicts_and_discrimination_applicability(self, gate_env):
-        # 1. Digital with d >= 5 mg in TYPE_EVAL -> all 6 INCOMPLETE
+        # 1. Digital with d >= 5 mg in TYPE_EVAL -> all 6 core mandatory INCOMPLETE;
+        # SENSITIVITY is NA; extended unimplemented tests are NA with "Not implemented" remarks.
         r_type = _create_report(gate_env, "R76-2026-SEED-1", gate_env["digital_ge_5mg"], EvaluationMode.TYPE_EVAL)
         verdicts = {v.test_code: v for v in r_type.verdicts.all()}
-        assert set(verdicts.keys()) == set(report_models.MANDATORY_REPORT_TEST_CODES)
-        assert all(v.status == VerdictStatus.INCOMPLETE and v.is_applicable for v in verdicts.values())
+        assert set(verdicts.keys()) == set(report_models.ALL_SEEDED_REPORT_TEST_CODES)
+        for code in report_models.MANDATORY_REPORT_TEST_CODES:
+            assert verdicts[code].status == VerdictStatus.INCOMPLETE
+            assert verdicts[code].is_applicable is True
+        assert verdicts[report_models.TestVerdict.TestCode.SENSITIVITY].status == VerdictStatus.NA
+        assert verdicts[report_models.TestVerdict.TestCode.SENSITIVITY].is_applicable is False
+        for code in report_models.UNIMPLEMENTED_TEST_REMARKS:
+            assert verdicts[code].status == VerdictStatus.NA
+            assert verdicts[code].is_applicable is False
+            assert "Not implemented" in verdicts[code].remarks
         assert r_type.overall_verdict == VerdictStatus.INCOMPLETE
 
         # 2. Digital with d >= 5 mg in INITIAL -> DISCRIMINATION is NA

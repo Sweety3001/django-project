@@ -20,6 +20,7 @@ from apps.tests.models import (
     DiscriminationTest,
     EccentricityTest,
     RepeatabilityTest,
+    SensitivityTest,
     TareTest,
     WeighingPerformanceTest,
     ZeroSettingTest,
@@ -31,6 +32,7 @@ from oiml.evaluators import (
     EvaluationError,
     RepeatabilityProtocol,
     RepeatabilityReadingInput,
+    SensitivityCheckInput,
     TareSettingInput,
     Verdict,
     WeighingPointInput,
@@ -38,6 +40,7 @@ from oiml.evaluators import (
     evaluate_discrimination,
     evaluate_eccentricity,
     evaluate_repeatability,
+    evaluate_sensitivity,
     evaluate_weighing_performance,
     evaluate_zero_setting_and_tare,
 )
@@ -642,3 +645,62 @@ def evaluate_and_save_discrimination(report: TestReport, disc_test: Discriminati
     _save_verdict(report, TestVerdict.TestCode.DISCRIMINATION, status, None, max_mpe, remarks=remarks)
     update_overall_report_verdict(report)
     return disc_test
+
+
+@transaction.atomic
+def evaluate_and_save_sensitivity(report: TestReport, sens_test: SensitivityTest) -> SensitivityTest:
+    """Evaluate SensitivityRows via oiml.evaluators.evaluate_sensitivity (Clause 6.1, A.4.9)."""
+    inst = report.instrument
+    stage = get_oiml_stage(report)
+    rows = list(sens_test.rows.all())
+    applicable = report.is_test_applicable(TestVerdict.TestCode.SENSITIVITY)
+
+    if not rows:
+        status = VerdictStatus.INCOMPLETE if applicable else VerdictStatus.NA
+        remark = (
+            ""
+            if applicable
+            else "Not applicable; applies only to non-self-indicating instruments (Clause 6.1 / A.4.9)."
+        )
+        sens_test.verdict = status
+        sens_test.save(update_fields=["verdict"])
+        _save_verdict(report, TestVerdict.TestCode.SENSITIVITY, status, remarks=remark)
+        update_overall_report_verdict(report)
+        return sens_test
+
+    inputs = [
+        SensitivityCheckInput(
+            base_load_L=r.base_load_L,
+            extra_load_added=r.extra_load_mpe,
+            midpoint_before_mm=r.midpoint_before_mm,
+            midpoint_after_mm=r.midpoint_after_mm,
+            min_required_displacement_mm=r.min_required_mm,
+        )
+        for r in rows
+    ]
+    eval_res = evaluate_sensitivity(
+        checks=inputs,
+        e=inst.e,
+        accuracy_class=inst.accuracy_class,
+        stage=stage,
+        strict=False,
+    )
+
+    for row, chk_res in zip(rows, eval_res.check_results):
+        row.displacement_mm = chk_res.displacement_mm
+        row.is_pass = chk_res.is_pass
+        row.save(update_fields=["displacement_mm", "is_pass"])
+
+    status = eval_res.verdict.value
+    sens_test.verdict = status
+    sens_test.save(update_fields=["verdict"])
+    _save_verdict(
+        report,
+        TestVerdict.TestCode.SENSITIVITY,
+        status,
+        None,
+        eval_res.mpe_used,
+        remarks=" ".join(eval_res.remarks),
+    )
+    update_overall_report_verdict(report)
+    return sens_test

@@ -166,6 +166,10 @@ class TestReport(models.Model):
                     and d_grams >= Decimal("0.005")
                 )
             return True
+        if test_code == TestVerdict.TestCode.SENSITIVITY:
+            return self.instrument.indication_type == Instrument.IndicationType.NON_SELF
+        if test_code in UNIMPLEMENTED_TEST_REMARKS:
+            return False
         return test_code in MANDATORY_REPORT_TEST_CODES
 
     def clean(self) -> None:
@@ -304,30 +308,55 @@ MANDATORY_REPORT_TEST_CODES: tuple[str, ...] = (
     TestVerdict.TestCode.DISCRIMINATION,
 )
 
+UNIMPLEMENTED_TEST_REMARKS: dict[str, str] = {
+    TestVerdict.TestCode.TEMPERATURE: "Not implemented (OIML R 76-1 A.5.3 / B.2.1).",
+    TestVerdict.TestCode.VOLTAGE: "Not implemented (OIML R 76-1 A.5.4 / B.2.3).",
+    TestVerdict.TestCode.CREEP: "Not implemented (OIML R 76-1 A.4.11).",
+    TestVerdict.TestCode.SPAN_STABILITY: "Not implemented (OIML R 76-1 B.4).",
+}
+
+ALL_SEEDED_REPORT_TEST_CODES: tuple[str, ...] = (
+    *MANDATORY_REPORT_TEST_CODES,
+    TestVerdict.TestCode.SENSITIVITY,
+    *UNIMPLEMENTED_TEST_REMARKS.keys(),
+)
+
 
 def ensure_report_verdicts(report: TestReport, *, sync_applicability: bool = False) -> list[TestVerdict]:
-    """Create missing mandatory TestVerdict rows (INCOMPLETE, or NA if not applicable).
+    """Create missing TestVerdict rows (INCOMPLETE when applicable, or NA when inapplicable/unimplemented).
 
-    When ``sync_applicability=True`` and a mandatory test has not yet been evaluated
-    (still INCOMPLETE or NA), refreshes its applicability and status after report
-    instrument or evaluation-mode edits.
+    When ``sync_applicability=True`` and a test has not yet been evaluated
+    (still INCOMPLETE or NA), refreshes its applicability, status, and remarks after
+    report instrument or evaluation-mode edits.
     """
     verdicts: list[TestVerdict] = []
-    for code in MANDATORY_REPORT_TEST_CODES:
+    for code in ALL_SEEDED_REPORT_TEST_CODES:
         applicable = report.is_test_applicable(code)
         target_status = VerdictStatus.INCOMPLETE if applicable else VerdictStatus.NA
+        default_remark = ""
+        if code in UNIMPLEMENTED_TEST_REMARKS:
+            default_remark = UNIMPLEMENTED_TEST_REMARKS[code]
+        elif code == TestVerdict.TestCode.SENSITIVITY and not applicable:
+            default_remark = "Not applicable; applies only to non-self-indicating instruments (Clause 6.1 / A.4.9)."
+
         verdict_obj, created = TestVerdict.objects.get_or_create(
             report=report,
             test_code=code,
             defaults={
                 "is_applicable": applicable,
                 "status": target_status,
+                "remarks": default_remark,
             },
         )
         if not created and sync_applicability and verdict_obj.status in (VerdictStatus.INCOMPLETE, VerdictStatus.NA):
-            if verdict_obj.is_applicable != applicable or verdict_obj.status != target_status:
+            if (
+                verdict_obj.is_applicable != applicable
+                or verdict_obj.status != target_status
+                or verdict_obj.remarks != default_remark
+            ):
                 verdict_obj.is_applicable = applicable
                 verdict_obj.status = target_status
-                verdict_obj.save(update_fields=["is_applicable", "status", "evaluated_at"])
+                verdict_obj.remarks = default_remark
+                verdict_obj.save(update_fields=["is_applicable", "status", "remarks", "evaluated_at"])
         verdicts.append(verdict_obj)
     return verdicts

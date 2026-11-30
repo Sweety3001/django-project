@@ -78,6 +78,7 @@ class ReportDetailView(RolePermissionMixin, DetailView):
             "eccentricity_test__rows",
             "repeatability_test__rows",
             "discrimination_test__rows",
+            "sensitivity_test__rows",
         )
 
     def get_context_data(self, **kwargs):
@@ -96,6 +97,7 @@ class ReportDetailView(RolePermissionMixin, DetailView):
                 "ecc_test": getattr(report, "eccentricity_test", None),
                 "rep_test": getattr(report, "repeatability_test", None),
                 "disc_test": getattr(report, "discrimination_test", None),
+                "sens_test": getattr(report, "sensitivity_test", None),
                 "can_edit_report": (
                     user_has_role(self.request.user, UserProfile.Role.ADMIN)
                     or report.tester_id == self.request.user.pk

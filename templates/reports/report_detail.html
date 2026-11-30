@@ -289,4 +289,28 @@
     </div>
 </div>
 {% endif %}
+
+{% if sens_test and sens_test.rows.all %}
+<div class="card mb-3">
+    <div class="card-header">Sensitivity Test ({{ sens_test.verdict }})</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>Base Load L</th><th>Extra Load (MPE)</th><th>Before (mm)</th><th>After (mm)</th><th>Displacement (mm)</th><th>Min Required (mm)</th><th>Result</th></tr></thead>
+            <tbody>
+                {% for r in sens_test.rows.all %}
+                <tr>
+                    <td class="font-monospace">{{ r.base_load_L }}</td>
+                    <td class="font-monospace">{{ r.extra_load_mpe }}</td>
+                    <td class="font-monospace">{{ r.midpoint_before_mm }}</td>
+                    <td class="font-monospace">{{ r.midpoint_after_mm }}</td>
+                    <td class="font-monospace">{{ r.displacement_mm|default:"-" }}</td>
+                    <td class="font-monospace">{{ r.min_required_mm }}</td>
+                    <td>{% if r.is_pass %}PASS{% elif r.is_pass == False %}FAIL{% else %}-{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
 {% endblock %}

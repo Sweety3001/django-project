@@ -215,6 +215,27 @@ def _serialize_discrimination(report: TestReport) -> dict[str, Any] | None:
     }
 
 
+def _serialize_sensitivity(report: TestReport) -> dict[str, Any] | None:
+    st = getattr(report, "sensitivity_test", None)
+    if st is None:
+        return None
+    return {
+        "verdict": st.verdict,
+        "rows": [
+            {
+                "base_load_L": _fmt_dec(r.base_load_L),
+                "extra_load_mpe": _fmt_dec(r.extra_load_mpe),
+                "midpoint_before_mm": _fmt_dec(r.midpoint_before_mm),
+                "midpoint_after_mm": _fmt_dec(r.midpoint_after_mm),
+                "displacement_mm": _fmt_dec(r.displacement_mm),
+                "min_required_mm": _fmt_dec(r.min_required_mm),
+                "is_pass": r.is_pass,
+            }
+            for r in st.rows.all().order_by("base_load_L", "id")
+        ],
+    }
+
+
 def build_approved_snapshot(
     report: TestReport,
     *,
@@ -352,6 +373,7 @@ def build_approved_snapshot(
             "eccentricity": _serialize_eccentricity(report),
             "repeatability": _serialize_repeatability(report),
             "discrimination": _serialize_discrimination(report),
+            "sensitivity": _serialize_sensitivity(report),
         },
     }
 
@@ -647,6 +669,23 @@ def render_report_pdf(snapshot: dict[str, Any], *, sha256_digest: str) -> bytes:
                 ]
             )
         story.append(_styled_table(rows, [32 * mm, 30 * mm, 30 * mm, 30 * mm, 28 * mm, usable_w - 150 * mm]))
+
+    if tests.get("sensitivity") and tests["sensitivity"]["rows"]:
+        story.append(p(f"5.7 Sensitivity Test ({tests['sensitivity']['verdict']})", h2_style))
+        rows = [[p(f"Base Load ({unit})"), p("Extra (MPE)"), p("Before (mm)"), p("After (mm)"), p("Disp (mm)"), p("Min (mm)"), p("Result")]]
+        for r in tests["sensitivity"]["rows"]:
+            rows.append(
+                [
+                    p(r["base_load_L"]),
+                    p(r["extra_load_mpe"]),
+                    p(r["midpoint_before_mm"]),
+                    p(r["midpoint_after_mm"]),
+                    p(r.get("displacement_mm")),
+                    p(r["min_required_mm"]),
+                    p(_fmt_bool_verdict(r.get("is_pass"))),
+                ]
+            )
+        story.append(_styled_table(rows, [26 * mm, 24 * mm, 24 * mm, 24 * mm, 24 * mm, 24 * mm, usable_w - 146 * mm]))
 
     def _draw_footer(canvas, doc_obj):
         canvas.saveState()

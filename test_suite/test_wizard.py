@@ -17,13 +17,19 @@ from apps.instruments.models import Applicant, Instrument
 from apps.reports import models as report_models
 from apps.standards.models import ReferenceStandard
 from apps.tests.models import (
+    SensitivityRow,
+    SensitivityTest,
     TareTest,
     WeighingLoadRow,
     WeighingPerformanceTest,
     ZeroSettingRow,
     ZeroSettingTest,
 )
-from apps.tests.services import evaluate_and_save_weighing, evaluate_and_save_zero_and_tare
+from apps.tests.services import (
+    evaluate_and_save_sensitivity,
+    evaluate_and_save_weighing,
+    evaluate_and_save_zero_and_tare,
+)
 from oiml.loads import propose_weighing_schedule
 
 User = get_user_model()
@@ -556,3 +562,142 @@ class TestWeighingCompletenessRules:
         pdata = prev_resp.json()
         assert pdata["limit"] == "0.0125"
         assert pdata["tare_limit"] == "0.025"
+
+
+@pytest.mark.django_db
+class TestSensitivityWizardAndUnimplementedScope:
+    def test_sensitivity_step_only_for_non_self_indicating_and_unimplemented_notice(self, client, wizard_env):
+        client.force_login(wizard_env["tester"])
+
+        # Digital report hides Sensitivity step and blocks direct access (403)
+        digital_report = report_models.TestReport.objects.create(
+            organization=wizard_env["org"],
+            applicant=wizard_env["applicant"],
+            instrument=wizard_env["inst"],
+            evaluation_mode=EvaluationMode.INITIAL,
+            test_start_date=date(2026, 11, 20),
+            test_location="Bay 1",
+            tester=wizard_env["tester"],
+        )
+        assert client.get(reverse("tests:wizard_sensitivity", args=[digital_report.pk])).status_code == 403
+        step6_html = client.get(reverse("tests:wizard_step6", args=[digital_report.pk])).content.decode()
+        assert "6b. Sensitivity" not in step6_html
+
+        # Non-self-indicating instrument exposes Sensitivity step and seeds SENSITIVITY=INCOMPLETE
+        beam_inst = Instrument.objects.create(
+            make="Salter",
+            model_name="Beam-50",
+            serial_no="NS-BEAM-01",
+            accuracy_class=AccuracyClass.CLASS_III,
+            indication_type=Instrument.IndicationType.NON_SELF,
+            unit=MassUnit.KG,
+            max_capacity=Decimal("50"),
+            min_capacity=Decimal("1"),
+            d=Decimal("0.05"),
+            e=Decimal("0.05"),
+            n=1000,
+        )
+        ns_report = report_models.TestReport.objects.create(
+            organization=wizard_env["org"],
+            applicant=wizard_env["applicant"],
+            instrument=beam_inst,
+            evaluation_mode=EvaluationMode.INITIAL,
+            test_start_date=date(2026, 11, 20),
+            test_location="Bay 2",
+            tester=wizard_env["tester"],
+        )
+        sens_verdict = ns_report.verdicts.get(test_code=report_models.TestVerdict.TestCode.SENSITIVITY)
+        assert sens_verdict.is_applicable is True
+        assert sens_verdict.status == VerdictStatus.INCOMPLETE
+
+        # Step 6 GET shows Sensitivity tab; POST redirects to Sensitivity step
+        ns_s6_get = client.get(reverse("tests:wizard_step6", args=[ns_report.pk]))
+        assert ns_s6_get.status_code == 200
+        assert "6b. Sensitivity" in ns_s6_get.content.decode()
+
+        ns_s6_post = client.post(
+            reverse("tests:wizard_step6", args=[ns_report.pk]),
+            {
+                **_mgmt("disc", 3),
+                "disc-0-base_load_L": "1",
+                "disc-0-extra_load_added": "0.010",
+                "disc-0-indication_before_I": "",
+                "disc-0-indication_after_I": "",
+                "disc-0-displacement_mm": "1.2",
+                "disc-1-base_load_L": "25",
+                "disc-1-extra_load_added": "0.010",
+                "disc-1-displacement_mm": "1.2",
+                "disc-2-base_load_L": "50",
+                "disc-2-extra_load_added": "0.020",
+                "disc-2-displacement_mm": "1.2",
+                "action": "next",
+            },
+        )
+        assert ns_s6_post.status_code == 302
+        assert reverse("tests:wizard_sensitivity", args=[ns_report.pk]) in ns_s6_post["Location"]
+
+        # Sensitivity GET prefills 0 and Max rows
+        sens_get = client.get(reverse("tests:wizard_sensitivity", args=[ns_report.pk]))
+        assert sens_get.status_code == 200
+        assert sens_get.context["formset"].total_form_count() == 2
+
+        # Live preview computes displacement and pass/fail
+        prev_resp = client.post(
+            reverse("tests:wizard_preview", args=[ns_report.pk, "sensitivity"]),
+            data=json.dumps(
+                {
+                    "rows": [
+                        {
+                            "base_load_L": "0",
+                            "extra_load_mpe": "0.025",
+                            "midpoint_before_mm": "10.0",
+                            "midpoint_after_mm": "12.5",
+                            "min_required_mm": "2.0",
+                        }
+                    ]
+                }
+            ),
+            content_type="application/json",
+        )
+        assert prev_resp.status_code == 200
+        assert prev_resp.json()["rows"][0]["status"] == "PASS"
+        assert prev_resp.json()["rows"][0]["displacement_mm"] == "2.5"
+
+        # Sensitivity POST evaluates via evaluate_and_save_sensitivity and redirects to Step 7
+        sens_post = client.post(
+            reverse("tests:wizard_sensitivity", args=[ns_report.pk]),
+            {
+                **_mgmt("sens", 2),
+                "sens-0-base_load_L": "0",
+                "sens-0-extra_load_mpe": "0.025",
+                "sens-0-midpoint_before_mm": "10.0",
+                "sens-0-midpoint_after_mm": "12.5",
+                "sens-0-min_required_mm": "2.0",
+                "sens-1-base_load_L": "50",
+                "sens-1-extra_load_mpe": "0.050",
+                "sens-1-midpoint_before_mm": "10.0",
+                "sens-1-midpoint_after_mm": "12.4",
+                "sens-1-min_required_mm": "2.0",
+                "action": "next",
+            },
+        )
+        assert sens_post.status_code == 302
+        assert reverse("tests:wizard_step7", args=[ns_report.pk]) in sens_post["Location"]
+        ns_report.refresh_from_db()
+        assert ns_report.sensitivity_test.verdict == VerdictStatus.PASS
+        assert ns_report.sensitivity_test.rows.count() == 2
+        assert ns_report.verdicts.get(test_code=report_models.TestVerdict.TestCode.SENSITIVITY).status == VerdictStatus.PASS
+
+        # Single base load -> INCOMPLETE via evaluate_and_save_sensitivity
+        ns_report.sensitivity_test.rows.last().delete()
+        evaluate_and_save_sensitivity(ns_report, ns_report.sensitivity_test)
+        ns_report.sensitivity_test.refresh_from_db()
+        assert ns_report.sensitivity_test.verdict == VerdictStatus.INCOMPLETE
+
+        # Step 7 Review renders explicit "Not implemented" notice & NA rows for extended tests
+        s7_html = client.get(reverse("tests:wizard_step7", args=[ns_report.pk])).content.decode()
+        assert "Not implemented" in s7_html
+        for code in ("TEMPERATURE", "VOLTAGE", "CREEP", "SPAN_STABILITY"):
+            tv = ns_report.verdicts.get(test_code=code)
+            assert tv.status == VerdictStatus.NA
+            assert "Not implemented" in tv.remarks

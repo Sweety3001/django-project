@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Sensitivity (Non-Self-Indicating) | OIML R 76-2{% endblock %}
+
+{% block content %}
+{% include "tests/_wizard_header.html" %}
+
+<form method="post" id="wizard-sensitivity-form">
+    {% csrf_token %}
+    <div class="card mb-4">
+        <div class="card-header">
+            Sensitivity Test (OIML R 76-1 Clause 6.1 / A.4.9 — Non-self-indicating only)
+        </div>
+        <div class="card-body">
+            <p class="small text-muted">
+                Place an extra weight equal to |MPE(L)| at two or more base loads (e.g. 0 and Max) and record
+                the permanent equilibrium midpoint displacement in mm.
+            </p>
+            {{ formset.management_form }}
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Base Load L</th>
+                            <th>Extra Load (MPE)</th>
+                            <th>Midpoint Before (mm)</th>
+                            <th>Midpoint After (mm)</th>
+                            <th>Min Required (mm)</th>
+                            <th>Displacement (mm)</th>
+                            <th>MPE Limit</th>
+                            <th>Verdict</th>
+                            <th>Del</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sens-tbody">
+                        {% for f in formset %}
+                        <tr class="sens-row">
+                            {{ f.id }}
+                            <td>{{ f.base_load_L }}</td>
+                            <td>{{ f.extra_load_mpe }}</td>
+                            <td>{{ f.midpoint_before_mm }}</td>
+                            <td>{{ f.midpoint_after_mm }}</td>
+                            <td>{{ f.min_required_mm }}</td>
+                            <td class="live-disp font-monospace">-</td>
+                            <td class="live-mpe font-monospace">-</td>
+                            <td class="live-status">-</td>
+                            <td>{{ f.DELETE }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <button type="button" id="add-sens-row" class="btn btn-sm btn-outline-secondary">+ Add Base Load</button>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between">
+        <a href="{% url 'tests:wizard_step6' report.pk %}" class="btn btn-outline-secondary">Back to Step 6</a>
+        <div class="d-flex gap-2">
+            <button type="submit" name="action" value="save_stay" class="btn btn-outline-primary">Save</button>
+            <button type="submit" name="action" value="next" class="btn btn-primary">Save &amp; Review Session (Step 7)</button>
+        </div>
+    </div>
+</form>
+
+<template id="sens-empty-row">
+    <tr class="sens-row">
+        {{ formset.empty_form.id }}
+        <td>{{ formset.empty_form.base_load_L }}</td>
+        <td>{{ formset.empty_form.extra_load_mpe }}</td>
+        <td>{{ formset.empty_form.midpoint_before_mm }}</td>
+        <td>{{ formset.empty_form.midpoint_after_mm }}</td>
+        <td>{{ formset.empty_form.min_required_mm }}</td>
+        <td class="live-disp font-monospace">-</td>
+        <td class="live-mpe font-monospace">-</td>
+        <td class="live-status">-</td>
+        <td>{{ formset.empty_form.DELETE }}</td>
+    </tr>
+</template>
+
+<script src="{% static 'js/oiml_wizard.js' %}"></script>
+<script>
+(function () {
+    const formEl = document.getElementById("wizard-sensitivity-form");
+    function collect() {
+        const rows = Array.from(document.querySelectorAll("#sens-tbody tr.sens-row")).map((tr) => ({
+            base_load_L: tr.querySelector("[name$='-base_load_L']")?.value,
+            extra_load_mpe: tr.querySelector("[name$='-extra_load_mpe']")?.value,
+            midpoint_before_mm: tr.querySelector("[name$='-midpoint_before_mm']")?.value,
+            midpoint_after_mm: tr.querySelector("[name$='-midpoint_after_mm']")?.value,
+            min_required_mm: tr.querySelector("[name$='-min_required_mm']")?.value,
+        }));
+        return { rows };
+    }
+    function render(data, badgeHtml) {
+        const trs = document.querySelectorAll("#sens-tbody tr.sens-row");
+        (data.rows || []).forEach((r, idx) => {
+            const tr = trs[idx];
+            if (!tr) return;
+            tr.querySelector(".live-disp").textContent = r.displacement_mm ?? "-";
+            tr.querySelector(".live-mpe").textContent = r.mpe_limit ?? "-";
+            tr.querySelector(".live-status").innerHTML = badgeHtml(r.status);
+        });
+    }
+    const trigger = window.bindLivePreview(formEl, "{{ preview_url }}", collect, render);
+    window.initDynamicFormset("sens", "sens-tbody", "sens-empty-row", "add-sens-row", trigger);
+})();
+</script>
+{% endblock %}
