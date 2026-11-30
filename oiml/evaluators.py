@@ -22,6 +22,7 @@ class Verdict(str, Enum):
 
     PASS = "PASS"
     FAIL = "FAIL"
+    INCOMPLETE = "INCOMPLETE"
 
 
 class Direction(str, Enum):
@@ -97,6 +98,7 @@ class WeighingPointInput:
     direction: Direction | str = Direction.ASC
     delta_L: Decimal | int | str | None = None
     tare_T: Decimal | int | str = Decimal("0")
+    zero_error_E0: Decimal | int | str | None = None
 
 
 @dataclass(frozen=True)
@@ -118,6 +120,7 @@ class WeighingPerformanceResult:
     max_abs_error: Decimal
     mpe_used: Decimal
     verdict: Verdict
+    remarks: tuple[str, ...] = ()
 
 
 def find_missing_weighing_requirements(
@@ -186,6 +189,7 @@ def evaluate_weighing_performance(
     max_capacity: Decimal | int | str | None = None,
     min_capacity: Decimal | int | str | None = None,
     unit: MassUnit | str = MassUnit.KG,
+    strict: bool = True,
 ) -> WeighingPerformanceResult:
     """Evaluate ascending/descending weighing performance with or without tare.
 
@@ -196,9 +200,21 @@ def evaluate_weighing_performance(
       loads must include ``Max`` in both ASC and DESC and ``Min`` (if ``Min >= 100 mg``).
     - When tare ``T > 0`` is present, ``load_L`` is the net load and MPE is
       evaluated against ``load_L`` (Clause 3.5.3.4).
+    - When ``strict=False``, structural completeness gaps yield ``Verdict.INCOMPLETE``
+      (or ``Verdict.FAIL`` if any row exceeds MPE) instead of raising ``EvaluationError``.
     """
     if not points:
-        raise EvaluationError("At least one weighing point is required.")
+        if strict:
+            raise EvaluationError("At least one weighing point is required.")
+        return WeighingPerformanceResult(
+            point_results=(),
+            distinct_load_steps=0,
+            has_tare=False,
+            max_abs_error=Decimal("0"),
+            mpe_used=Decimal("0"),
+            verdict=Verdict.INCOMPLETE,
+            remarks=("At least one weighing point is required.",),
+        )
 
     point_results: list[WeighingPointResult] = []
     asc_loads: set[Decimal] = set()
@@ -226,7 +242,7 @@ def evaluate_weighing_performance(
             accuracy_class=accuracy_class,
             stage=stage,
             delta_L=pt.delta_L,
-            zero_error_E0=zero_error_E0,
+            zero_error_E0=pt.zero_error_E0 if pt.zero_error_E0 is not None else zero_error_E0,
         )
         if direction == Direction.ASC:
             asc_loads.add(err_res.load_L)
@@ -245,12 +261,18 @@ def evaluate_weighing_performance(
         unit=unit,
         require_both_directions=require_both_directions,
     )
-    if missing:
+    if missing and strict:
         raise EvaluationError(" ".join(missing))
 
     max_abs_error = max(abs(r.error_result.net_error) for r in point_results)
     mpe_used = max(r.error_result.mpe_limit for r in point_results)
-    verdict = Verdict.PASS if all(r.error_result.is_pass for r in point_results) else Verdict.FAIL
+    all_pass = all(r.error_result.is_pass for r in point_results)
+    if not all_pass:
+        verdict = Verdict.FAIL
+    elif missing:
+        verdict = Verdict.INCOMPLETE
+    else:
+        verdict = Verdict.PASS
 
     return WeighingPerformanceResult(
         point_results=tuple(point_results),
@@ -259,6 +281,7 @@ def evaluate_weighing_performance(
         max_abs_error=max_abs_error,
         mpe_used=mpe_used,
         verdict=verdict,
+        remarks=tuple(missing),
     )
 
 
@@ -296,6 +319,7 @@ class EccentricityResult:
     max_abs_error: Decimal
     mpe_used: Decimal
     verdict: Verdict
+    remarks: tuple[str, ...] = ()
 
 
 def evaluate_eccentricity(
@@ -309,6 +333,7 @@ def evaluate_eccentricity(
     zero_error_E0: Decimal | int | str = Decimal("0"),
     max_additive_tare: Decimal | int | str = Decimal("0"),
     load_tolerance_ratio: Decimal = Decimal("0.10"),
+    strict: bool = True,
 ) -> EccentricityResult:
     """Evaluate off-center loading errors per OIML R 76-1 Clause 3.6.2 / A.4.7.
 
@@ -317,6 +342,9 @@ def evaluate_eccentricity(
       (4 quadrants, A.4.7.1), or ``support_points`` positions when
       ``support_points > 4`` (A.4.7.2). An optional ``CENTER`` position may
       also be included.
+    - When ``strict=False``, computes all position errors and returns
+      ``Verdict.INCOMPLETE`` (or ``Verdict.FAIL``) with ``remarks`` instead of
+      raising ``EvaluationError`` on incomplete positions or load deviation.
     """
     max_dec = _to_eval_decimal(max_capacity, "max_capacity")
     tare_plus_dec = _to_eval_decimal(max_additive_tare, "max_additive_tare")
@@ -330,12 +358,16 @@ def evaluate_eccentricity(
     required_positions = 4 if support_points <= 4 else support_points
     recommended_load = (max_dec + tare_plus_dec) / Decimal("3")
 
+    issues: list[str] = []
     off_center_count = sum(1 for p in positions if p.position_code.strip().upper() != "CENTER")
     if off_center_count < required_positions:
-        raise EvaluationError(
+        msg = (
             f"Eccentricity test with {support_points} support point(s) requires at least "
             f"{required_positions} off-center positions (got {off_center_count})."
         )
+        if strict:
+            raise EvaluationError(msg)
+        issues.append(msg)
 
     min_allowed = recommended_load * (Decimal("1") - load_tolerance_ratio)
     max_allowed = recommended_load * (Decimal("1") + load_tolerance_ratio)
@@ -344,10 +376,13 @@ def evaluate_eccentricity(
     for pos in positions:
         load_dec = _to_eval_decimal(pos.load_L, "load_L")
         if not (min_allowed <= load_dec <= max_allowed):
-            raise EvaluationError(
+            msg = (
                 f"Position {pos.position_code!r} load {load_dec} deviates too far from 1/3 Max "
                 f"recommended load ({recommended_load:.4f})."
             )
+            if strict:
+                raise EvaluationError(msg)
+            issues.append(msg)
         err_res = compute_weighing_error(
             load=load_dec,
             indication=pos.indication_I,
@@ -360,9 +395,27 @@ def evaluate_eccentricity(
         )
         results.append(EccentricityPositionResult(position_code=pos.position_code, error_result=err_res))
 
+    if not results:
+        return EccentricityResult(
+            recommended_load=recommended_load,
+            support_points=support_points,
+            required_positions=required_positions,
+            position_results=(),
+            max_abs_error=Decimal("0"),
+            mpe_used=Decimal("0"),
+            verdict=Verdict.INCOMPLETE,
+            remarks=tuple(issues),
+        )
+
     max_abs_error = max(abs(r.error_result.net_error) for r in results)
     mpe_used = max(r.error_result.mpe_limit for r in results)
-    verdict = Verdict.PASS if all(r.error_result.is_pass for r in results) else Verdict.FAIL
+    all_pass = all(r.error_result.is_pass for r in results)
+    if not all_pass:
+        verdict = Verdict.FAIL
+    elif issues:
+        verdict = Verdict.INCOMPLETE
+    else:
+        verdict = Verdict.PASS
 
     return EccentricityResult(
         recommended_load=recommended_load,
@@ -372,6 +425,7 @@ def evaluate_eccentricity(
         max_abs_error=max_abs_error,
         mpe_used=mpe_used,
         verdict=verdict,
+        remarks=tuple(issues),
     )
 
 
@@ -641,7 +695,7 @@ class ZeroSettingInput:
 
     preload_L: Decimal | int | str = Decimal("0")
     indication_I: Decimal | int | str = Decimal("0")
-    delta_L: Decimal | int | str = Decimal("0")
+    delta_L: Decimal | int | str | None = Decimal("0")
 
 
 @dataclass(frozen=True)
@@ -650,7 +704,7 @@ class TareSettingInput:
 
     tare_load_T: Decimal | int | str
     indication_I: Decimal | int | str = Decimal("0")
-    delta_L: Decimal | int | str = Decimal("0")
+    delta_L: Decimal | int | str | None = Decimal("0")
 
 
 @dataclass(frozen=True)
@@ -680,10 +734,35 @@ class ZeroAndTareResult:
     zero_results: tuple[ZeroSettingCheckResult, ...]
     tare_setting_results: tuple[TareSettingCheckResult, ...]
     tare_weighing_result: WeighingPerformanceResult | None
-    max_zero_error: Decimal
+    max_zero_error: Decimal | None
     max_tare_setting_error: Decimal | None
     mpe_used: Decimal
     verdict: Verdict
+    tare_limit: Decimal = Decimal("0")
+    zero_verdict: Verdict = Verdict.PASS
+    tare_verdict: Verdict = Verdict.PASS
+    tare_remarks: tuple[str, ...] = ()
+
+
+def compute_zero_and_tare_limits(
+    e: Decimal | int | str,
+    d: Decimal | int | str,
+    is_mechanical_digital: bool = False,
+) -> tuple[Decimal, Decimal]:
+    """Return ``(zero_setting_limit, tare_balance_limit)`` per Clauses 4.5.2 and 4.6.3.
+
+    - Zero-setting accuracy limit (Clause 4.5.2): ``0.25 * e``.
+    - Tare-balancing accuracy limit (Clause 4.6.3): ``0.5 * d`` for mechanical
+      instruments with digital indication; ``0.25 * e`` for electronic and all
+      analogue-indicating instruments.
+    """
+    e_dec = _to_eval_decimal(e, "e")
+    d_dec = _to_eval_decimal(d, "d")
+    if e_dec <= 0 or d_dec <= 0:
+        raise EvaluationError("e and d must be > 0.")
+    zero_limit = Decimal("0.25") * e_dec
+    tare_limit = Decimal("0.5") * d_dec if is_mechanical_digital else Decimal("0.25") * e_dec
+    return zero_limit, tare_limit
 
 
 def evaluate_zero_setting_and_tare(
@@ -696,38 +775,42 @@ def evaluate_zero_setting_and_tare(
     is_mechanical_digital: bool = False,
     tare_setting_checks: Sequence[TareSettingInput] = (),
     tare_weighing_points: Sequence[WeighingPointInput] = (),
+    tare_require_both_directions: bool = True,
+    strict: bool = True,
 ) -> ZeroAndTareResult:
     """Evaluate zero-setting accuracy, tare-setting accuracy, and optional net weighing with tare.
 
-    - Zero-setting & tare-setting accuracy tolerance (Clauses 4.5.2, 4.6.2):
-      ``0.5 * d`` if ``has_auxiliary_device`` or ``is_mechanical_digital``,
-      otherwise ``0.25 * e``.
+    - Zero-setting accuracy tolerance (Clause 4.5.2): ``0.25 * e``.
+    - Tare-balancing accuracy tolerance (Clause 4.6.3): ``0.5 * d`` when
+      ``is_mechanical_digital=True``, otherwise ``0.25 * e``.
+    - Note: ``has_auxiliary_device`` is retained only for signature compatibility
+      and does not alter the Clause 4.5.2 / 4.6.3 limits.
     - If ``tare_weighing_points`` are supplied, evaluates net loads against Table 6 MPE.
     """
-    if not zero_checks:
+    _ = has_auxiliary_device  # Not used for Clause 4.5.2 / 4.6.3 accuracy limits.
+    if strict and not zero_checks:
         raise EvaluationError("At least one zero-setting check is required.")
 
     e_dec = _to_eval_decimal(e, "e")
     d_dec = _to_eval_decimal(d, "d")
-    if e_dec <= 0 or d_dec <= 0:
-        raise EvaluationError("e and d must be > 0.")
-
-    accuracy_limit = (
-        Decimal("0.5") * d_dec
-        if (has_auxiliary_device or is_mechanical_digital)
-        else Decimal("0.25") * e_dec
+    zero_limit, tare_limit = compute_zero_and_tare_limits(
+        e_dec, d_dec, is_mechanical_digital=is_mechanical_digital
     )
 
     zero_results: list[ZeroSettingCheckResult] = []
     for z in zero_checks:
         preload = _to_eval_decimal(z.preload_L, "preload_L")
-        p0 = compute_pre_rounding_indication(z.indication_I, d_dec, z.delta_L)
+        p0 = (
+            compute_pre_rounding_indication(z.indication_I, d_dec, z.delta_L)
+            if z.delta_L is not None
+            else _to_eval_decimal(z.indication_I, "indication_I")
+        )
         e0 = p0 - preload
         zero_results.append(
             ZeroSettingCheckResult(
                 zero_error_E0=e0,
-                limit=accuracy_limit,
-                is_pass=abs(e0) <= accuracy_limit,
+                limit=zero_limit,
+                is_pass=abs(e0) <= zero_limit,
             )
         )
 
@@ -736,13 +819,17 @@ def evaluate_zero_setting_and_tare(
         tare_load = _to_eval_decimal(t.tare_load_T, "tare_load_T")
         if tare_load <= 0:
             raise EvaluationError(f"tare_load_T must be > 0 (got {tare_load}).")
-        pt = compute_pre_rounding_indication(t.indication_I, d_dec, t.delta_L)
+        pt = (
+            compute_pre_rounding_indication(t.indication_I, d_dec, t.delta_L)
+            if t.delta_L is not None
+            else _to_eval_decimal(t.indication_I, "indication_I")
+        )
         tare_setting_results.append(
             TareSettingCheckResult(
                 tare_load_T=tare_load,
                 tare_error_ET=pt,
-                limit=accuracy_limit,
-                is_pass=abs(pt) <= accuracy_limit,
+                limit=tare_limit,
+                is_pass=abs(pt) <= tare_limit,
             )
         )
 
@@ -755,30 +842,57 @@ def evaluate_zero_setting_and_tare(
             accuracy_class=accuracy_class,
             stage=stage,
             min_load_steps=5,
-            require_both_directions=True,
+            require_both_directions=tare_require_both_directions,
+            strict=strict,
         )
 
-    max_zero = max(abs(r.zero_error_E0) for r in zero_results)
+    if not zero_results:
+        zero_verdict = Verdict.INCOMPLETE
+        max_zero: Decimal | None = None
+    elif all(r.is_pass for r in zero_results):
+        zero_verdict = Verdict.PASS
+        max_zero = max(abs(r.zero_error_E0) for r in zero_results)
+    else:
+        zero_verdict = Verdict.FAIL
+        max_zero = max(abs(r.zero_error_E0) for r in zero_results)
+
+    tare_remarks: tuple[str, ...] = tare_weighing_res.remarks if tare_weighing_res else ()
+    if not tare_setting_results and tare_weighing_res is None:
+        tare_verdict = Verdict.INCOMPLETE
+    elif (tare_setting_results and not all(r.is_pass for r in tare_setting_results)) or (
+        tare_weighing_res is not None and tare_weighing_res.verdict == Verdict.FAIL
+    ):
+        tare_verdict = Verdict.FAIL
+    elif tare_weighing_res is not None and tare_weighing_res.verdict == Verdict.INCOMPLETE:
+        tare_verdict = Verdict.INCOMPLETE
+    else:
+        tare_verdict = Verdict.PASS
+
     max_tare = (
         max(abs(r.tare_error_ET) for r in tare_setting_results) if tare_setting_results else None
     )
-    mpe_used = tare_weighing_res.mpe_used if tare_weighing_res is not None else accuracy_limit
+    mpe_used = tare_weighing_res.mpe_used if tare_weighing_res is not None else tare_limit
 
-    all_passed = (
-        all(r.is_pass for r in zero_results)
-        and all(r.is_pass for r in tare_setting_results)
-        and (tare_weighing_res is None or tare_weighing_res.verdict == Verdict.PASS)
-    )
+    if Verdict.FAIL in (zero_verdict, tare_verdict):
+        overall_verdict = Verdict.FAIL
+    elif Verdict.INCOMPLETE in (zero_verdict, tare_verdict):
+        overall_verdict = Verdict.INCOMPLETE
+    else:
+        overall_verdict = Verdict.PASS
 
     return ZeroAndTareResult(
-        accuracy_limit=accuracy_limit,
+        accuracy_limit=zero_limit,
+        tare_limit=tare_limit,
         zero_results=tuple(zero_results),
         tare_setting_results=tuple(tare_setting_results),
         tare_weighing_result=tare_weighing_res,
         max_zero_error=max_zero,
         max_tare_setting_error=max_tare,
         mpe_used=mpe_used,
-        verdict=Verdict.PASS if all_passed else Verdict.FAIL,
+        verdict=overall_verdict,
+        zero_verdict=zero_verdict,
+        tare_verdict=tare_verdict,
+        tare_remarks=tare_remarks,
     )
 
 

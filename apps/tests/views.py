@@ -63,7 +63,12 @@ from apps.tests.services import (
     update_overall_report_verdict,
 )
 from oiml.errors import compute_pre_rounding_indication
-from oiml.evaluators import DiscriminationCheckInput, EvaluationError, evaluate_discrimination
+from oiml.evaluators import (
+    DiscriminationCheckInput,
+    EvaluationError,
+    compute_zero_and_tare_limits,
+    evaluate_discrimination,
+)
 from oiml.loads import propose_weighing_schedule
 from oiml.mpe import VerificationStage, mpe
 
@@ -705,7 +710,11 @@ class WizardPreviewView(TesterRequiredMixin, View):
             return JsonResponse(preview_measurement_rows(inst, stage, rows, default_zero_E0=default_e0))
 
         if step_kind == "zero_tare":
-            limit = Decimal("0.5") * inst.d if inst.has_auxiliary_device else Decimal("0.25") * inst.e
+            limit, tare_limit = compute_zero_and_tare_limits(
+                inst.e,
+                inst.d,
+                is_mechanical_digital=inst.is_mechanical_digital,
+            )
             zero_out = []
             for idx, r in enumerate(payload.get("zero_rows", [])):
                 ind = r.get("indication_I")
@@ -731,7 +740,14 @@ class WizardPreviewView(TesterRequiredMixin, View):
                     }
                 )
             tare_preview = preview_measurement_rows(inst, stage, payload.get("tare_rows", []))
-            return JsonResponse({"zero_rows": zero_out, "tare_rows": tare_preview["rows"], "limit": format_decimal(limit)})
+            return JsonResponse(
+                {
+                    "zero_rows": zero_out,
+                    "tare_rows": tare_preview["rows"],
+                    "limit": format_decimal(limit),
+                    "tare_limit": format_decimal(tare_limit),
+                }
+            )
 
         if step_kind == "repeatability":
             preview = preview_measurement_rows(inst, stage, rows)

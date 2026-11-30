@@ -24,7 +24,7 @@ from apps.tests.models import (
     WeighingPerformanceTest,
     ZeroSettingTest,
 )
-from oiml.errors import ErrorCalculationError, compute_pre_rounding_indication, compute_weighing_error
+from oiml.errors import ErrorCalculationError, compute_weighing_error
 from oiml.evaluators import (
     DiscriminationCheckInput,
     EccentricityPositionInput,
@@ -38,8 +38,8 @@ from oiml.evaluators import (
     evaluate_discrimination,
     evaluate_eccentricity,
     evaluate_repeatability,
+    evaluate_weighing_performance,
     evaluate_zero_setting_and_tare,
-    find_missing_weighing_requirements,
 )
 from oiml.mpe import VerificationStage, mpe
 
@@ -187,134 +187,123 @@ def evaluate_and_save_zero_and_tare(
     tare_test: TareTest,
     tare_setting_input: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Persist computed zero-setting, tare-setting, and tare net-weighing verdicts."""
+    """Persist zero-setting, tare-setting, and tare net-weighing results via oiml.evaluators."""
     inst = report.instrument
     stage = get_oiml_stage(report)
     zero_rows = list(zero_test.rows.all())
     tare_rows = list(tare_test.rows.all())
 
-    limit = (
-        Decimal("0.5") * inst.d
-        if inst.has_auxiliary_device
-        else Decimal("0.25") * inst.e
-    )
-
-    zero_inputs: list[ZeroSettingInput] = []
-    for zr in zero_rows:
-        p0 = (
-            compute_pre_rounding_indication(zr.indication_I, inst.d, zr.delta_L)
-            if zr.delta_L is not None
-            else zr.indication_I
+    zero_inputs = [
+        ZeroSettingInput(
+            preload_L=zr.preload_L,
+            indication_I=zr.indication_I,
+            delta_L=zr.delta_L,
         )
-        e0 = p0 - zr.preload_L
-        zr.zero_error_E0 = e0
-        zr.max_allowed_error = limit
-        zr.is_pass = abs(e0) <= limit
-        zr.save(update_fields=["zero_error_E0", "max_allowed_error", "is_pass"])
-        zero_inputs.append(
-            ZeroSettingInput(
-                preload_L=zr.preload_L,
-                indication_I=zr.indication_I,
-                delta_L=zr.delta_L if zr.delta_L is not None else Decimal("0"),
-            )
-        )
+        for zr in zero_rows
+    ]
 
-    if zero_rows:
-        z_pass = all(r.is_pass for r in zero_rows)
-        z_status = VerdictStatus.PASS if z_pass else VerdictStatus.FAIL
-        max_z_err = max(abs(r.zero_error_E0) for r in zero_rows)
-    else:
-        z_status = VerdictStatus.INCOMPLETE
-        max_z_err = None
-
-    zero_test.verdict = z_status
-    zero_test.save(update_fields=["verdict"])
-    _save_verdict(report, TestVerdict.TestCode.ZERO_SETTING, z_status, max_z_err, limit)
-
-    # Evaluate Tare setting error if provided
     tare_setting_inputs: list[TareSettingInput] = []
     if tare_setting_input and tare_setting_input.get("tare_load_T"):
-        t_load = Decimal(str(tare_setting_input["tare_load_T"]))
-        t_ind = Decimal(str(tare_setting_input.get("indication_I") or "0"))
         t_dl_raw = tare_setting_input.get("delta_L")
-        pt = (
-            compute_pre_rounding_indication(t_ind, inst.d, Decimal(str(t_dl_raw)))
-            if t_dl_raw not in (None, "")
-            else t_ind
-        )
-        tare_test.tare_setting_error_ET = pt
-        tare_test.tare_setting_limit = limit
-        tare_test.tare_setting_pass = abs(pt) <= limit
         tare_setting_inputs.append(
             TareSettingInput(
-                tare_load_T=t_load,
-                indication_I=t_ind,
-                delta_L=Decimal(str(t_dl_raw)) if t_dl_raw not in (None, "") else Decimal("0"),
+                tare_load_T=Decimal(str(tare_setting_input["tare_load_T"])),
+                indication_I=Decimal(str(tare_setting_input.get("indication_I") or "0")),
+                delta_L=Decimal(str(t_dl_raw)) if t_dl_raw not in (None, "") else None,
             )
         )
 
-    # Evaluate Tare net load rows
-    tare_row_max_err: Decimal | None = None
-    tare_row_max_mpe: Decimal | None = None
-    tare_rows_pass = True
-    for tr in tare_rows:
-        res = compute_weighing_error(
-            load=tr.load_L,
-            indication=tr.indication_I,
-            e=inst.e,
-            d=inst.d,
-            accuracy_class=inst.accuracy_class,
-            stage=stage,
+    tare_points = [
+        WeighingPointInput(
+            load_L=tr.load_L,
+            indication_I=tr.indication_I,
+            direction=tr.direction,
             delta_L=tr.delta_L,
+            tare_T=tr.tare_value_T,
             zero_error_E0=tr.zero_error_E0,
         )
-        tr.pre_rounding_P = res.pre_rounding_P
-        tr.error_E = res.raw_error_E
-        tr.corrected_error_Ec = res.net_error
-        tr.mpe_limit = res.mpe_limit
-        tr.is_pass = res.is_pass
-        tr.save(update_fields=["pre_rounding_P", "error_E", "corrected_error_Ec", "mpe_limit", "is_pass"])
-        tare_rows_pass = tare_rows_pass and res.is_pass
-        tare_row_max_err = abs(res.net_error) if tare_row_max_err is None else max(tare_row_max_err, abs(res.net_error))
-        tare_row_max_mpe = res.mpe_limit if tare_row_max_mpe is None else max(tare_row_max_mpe, res.mpe_limit)
+        for tr in tare_rows
+    ]
 
-    if not tare_rows and tare_test.tare_setting_pass is None:
-        t_status = VerdictStatus.INCOMPLETE
-    elif (tare_test.tare_setting_pass is False) or (tare_rows and not tare_rows_pass):
-        t_status = VerdictStatus.FAIL
-    elif tare_rows and len({r.load_L for r in tare_rows}) < 5:
-        t_status = VerdictStatus.INCOMPLETE
+    eval_res = evaluate_zero_setting_and_tare(
+        zero_checks=zero_inputs,
+        e=inst.e,
+        d=inst.d,
+        accuracy_class=inst.accuracy_class,
+        stage=stage,
+        is_mechanical_digital=inst.is_mechanical_digital,
+        tare_setting_checks=tare_setting_inputs,
+        tare_weighing_points=tare_points,
+        tare_require_both_directions=False,
+        strict=False,
+    )
+
+    for zr, z_res in zip(zero_rows, eval_res.zero_results):
+        zr.zero_error_E0 = z_res.zero_error_E0
+        zr.max_allowed_error = z_res.limit
+        zr.is_pass = z_res.is_pass
+        zr.save(update_fields=["zero_error_E0", "max_allowed_error", "is_pass"])
+
+    z_status = eval_res.zero_verdict.value
+    zero_test.verdict = z_status
+    zero_test.save(update_fields=["verdict"])
+    _save_verdict(
+        report,
+        TestVerdict.TestCode.ZERO_SETTING,
+        z_status,
+        eval_res.max_zero_error,
+        eval_res.accuracy_limit,
+    )
+
+    if eval_res.tare_setting_results:
+        ts_res = eval_res.tare_setting_results[0]
+        tare_test.tare_setting_error_ET = ts_res.tare_error_ET
+        tare_test.tare_setting_limit = ts_res.limit
+        tare_test.tare_setting_pass = ts_res.is_pass
     else:
-        t_status = VerdictStatus.PASS
+        tare_test.tare_setting_error_ET = None
+        tare_test.tare_setting_limit = None
+        tare_test.tare_setting_pass = None
 
+    if eval_res.tare_weighing_result is not None:
+        for tr, pt_res in zip(tare_rows, eval_res.tare_weighing_result.point_results):
+            err = pt_res.error_result
+            tr.pre_rounding_P = err.pre_rounding_P
+            tr.error_E = err.raw_error_E
+            tr.corrected_error_Ec = err.net_error
+            tr.mpe_limit = err.mpe_limit
+            tr.is_pass = err.is_pass
+            tr.save(update_fields=["pre_rounding_P", "error_E", "corrected_error_Ec", "mpe_limit", "is_pass"])
+
+    t_status = eval_res.tare_verdict.value
     tare_test.verdict = t_status
     tare_test.save()
+
+    tare_err = (
+        eval_res.tare_weighing_result.max_abs_error
+        if eval_res.tare_weighing_result is not None
+        else eval_res.max_tare_setting_error
+    )
+    tare_mpe = (
+        eval_res.tare_weighing_result.mpe_used
+        if eval_res.tare_weighing_result is not None
+        else eval_res.tare_limit
+    )
     _save_verdict(
         report,
         TestVerdict.TestCode.TARE,
         t_status,
-        tare_row_max_err or (abs(tare_test.tare_setting_error_ET) if tare_test.tare_setting_error_ET is not None else None),
-        tare_row_max_mpe or limit,
+        tare_err,
+        tare_mpe,
+        remarks=" ".join(eval_res.tare_remarks),
     )
     update_overall_report_verdict(report)
-
-    # Also validate combined rule cleanly via oiml evaluator when inputs exist
-    if zero_inputs:
-        evaluate_zero_setting_and_tare(
-            zero_checks=zero_inputs,
-            e=inst.e,
-            d=inst.d,
-            accuracy_class=inst.accuracy_class,
-            stage=stage,
-            has_auxiliary_device=inst.has_auxiliary_device,
-            tare_setting_checks=tare_setting_inputs,
-        )
     return {"zero_status": z_status, "tare_status": t_status}
 
 
 @transaction.atomic
 def evaluate_and_save_weighing(report: TestReport, weighing_test: WeighingPerformanceTest) -> WeighingPerformanceTest:
-    """Evaluate all WeighingLoadRows using oiml.errors and persist TestVerdict."""
+    """Evaluate all WeighingLoadRows via oiml.evaluators.evaluate_weighing_performance."""
     inst = report.instrument
     stage = get_oiml_stage(report)
     rows = list(weighing_test.rows.all())
@@ -322,33 +311,48 @@ def evaluate_and_save_weighing(report: TestReport, weighing_test: WeighingPerfor
     if not rows:
         weighing_test.verdict = VerdictStatus.INCOMPLETE
         weighing_test.save(update_fields=["verdict"])
-        _save_verdict(report, TestVerdict.TestCode.WEIGHING, VerdictStatus.INCOMPLETE)
+        _save_verdict(
+            report,
+            TestVerdict.TestCode.WEIGHING,
+            VerdictStatus.INCOMPLETE,
+            remarks="No weighing load rows recorded.",
+        )
         update_overall_report_verdict(report)
         return weighing_test
 
-    max_err = Decimal("0")
-    max_mpe = Decimal("0")
-    all_pass = True
-    asc_loads: set[Decimal] = set()
-    desc_loads: set[Decimal] = set()
-
-    for row in rows:
-        res = compute_weighing_error(
-            load=row.load_L,
-            indication=row.indication_I,
-            e=inst.e,
-            d=inst.d,
-            accuracy_class=inst.accuracy_class,
-            stage=stage,
+    min_steps = 10 if report.evaluation_mode == EvaluationMode.TYPE_EVAL else 5
+    points = [
+        WeighingPointInput(
+            load_L=row.load_L,
+            indication_I=row.indication_I,
+            direction=row.direction,
             delta_L=row.delta_L,
-            zero_error_E0=weighing_test.initial_zero_E0,
         )
+        for row in rows
+    ]
+    eval_res = evaluate_weighing_performance(
+        points=points,
+        e=inst.e,
+        d=inst.d,
+        accuracy_class=inst.accuracy_class,
+        stage=stage,
+        zero_error_E0=weighing_test.initial_zero_E0,
+        min_load_steps=min_steps,
+        require_both_directions=True,
+        max_capacity=inst.max_capacity,
+        min_capacity=inst.min_capacity,
+        unit=inst.unit,
+        strict=False,
+    )
+
+    for row, pt_res in zip(rows, eval_res.point_results):
+        err = pt_res.error_result
         row.zero_error_E0 = weighing_test.initial_zero_E0
-        row.pre_rounding_P = res.pre_rounding_P
-        row.error_E = res.raw_error_E
-        row.corrected_error_Ec = res.net_error
-        row.mpe_limit = res.mpe_limit
-        row.is_pass = res.is_pass
+        row.pre_rounding_P = err.pre_rounding_P
+        row.error_E = err.raw_error_E
+        row.corrected_error_Ec = err.net_error
+        row.mpe_limit = err.mpe_limit
+        row.is_pass = err.is_pass
         row.save(
             update_fields=[
                 "zero_error_E0",
@@ -359,45 +363,25 @@ def evaluate_and_save_weighing(report: TestReport, weighing_test: WeighingPerfor
                 "is_pass",
             ]
         )
-        if row.direction == "ASC":
-            asc_loads.add(row.load_L)
-        elif row.direction == "DESC":
-            desc_loads.add(row.load_L)
-        max_err = max(max_err, abs(res.net_error))
-        max_mpe = max(max_mpe, res.mpe_limit)
-        if not res.is_pass:
-            all_pass = False
 
-    min_steps = 10 if report.evaluation_mode == EvaluationMode.TYPE_EVAL else 5
-    missing = find_missing_weighing_requirements(
-        asc_loads=asc_loads,
-        desc_loads=desc_loads,
-        min_load_steps=min_steps,
-        max_capacity=inst.max_capacity,
-        min_capacity=inst.min_capacity,
-        unit=inst.unit,
-        require_both_directions=True,
-    )
-    if not all_pass:
-        status = VerdictStatus.FAIL
-        remarks = " ".join(missing)
-    elif missing:
-        status = VerdictStatus.INCOMPLETE
-        remarks = " ".join(missing)
-    else:
-        status = VerdictStatus.PASS
-        remarks = ""
-
+    status = eval_res.verdict.value
     weighing_test.verdict = status
     weighing_test.save(update_fields=["verdict"])
-    _save_verdict(report, TestVerdict.TestCode.WEIGHING, status, max_err, max_mpe, remarks=remarks)
+    _save_verdict(
+        report,
+        TestVerdict.TestCode.WEIGHING,
+        status,
+        eval_res.max_abs_error,
+        eval_res.mpe_used,
+        remarks=" ".join(eval_res.remarks),
+    )
     update_overall_report_verdict(report)
     return weighing_test
 
 
 @transaction.atomic
 def evaluate_and_save_eccentricity(report: TestReport, ecc_test: EccentricityTest) -> EccentricityTest:
-    """Evaluate EccentricityRows using oiml.evaluators.evaluate_eccentricity."""
+    """Evaluate EccentricityRows via oiml.evaluators.evaluate_eccentricity."""
     inst = report.instrument
     stage = get_oiml_stage(report)
     rows = list(ecc_test.rows.all())
@@ -409,28 +393,36 @@ def evaluate_and_save_eccentricity(report: TestReport, ecc_test: EccentricityTes
         update_overall_report_verdict(report)
         return ecc_test
 
-    pos_inputs: list[EccentricityPositionInput] = []
-    max_err = Decimal("0")
-    max_mpe = Decimal("0")
-    all_pass = True
-
-    for row in rows:
-        res = compute_weighing_error(
-            load=row.load_L,
-            indication=row.indication_I,
-            e=inst.e,
-            d=inst.d,
-            accuracy_class=inst.accuracy_class,
-            stage=stage,
+    pos_inputs = [
+        EccentricityPositionInput(
+            position_code=row.position_code,
+            load_L=row.load_L,
+            indication_I=row.indication_I,
             delta_L=row.delta_L,
-            zero_error_E0=ecc_test.initial_zero_E0,
         )
+        for row in rows
+    ]
+    eval_res = evaluate_eccentricity(
+        positions=pos_inputs,
+        max_capacity=inst.max_capacity,
+        e=inst.e,
+        d=inst.d,
+        accuracy_class=inst.accuracy_class,
+        support_points=inst.support_points_count,
+        stage=stage,
+        zero_error_E0=ecc_test.initial_zero_E0,
+        max_additive_tare=inst.max_additive_tare or Decimal("0"),
+        strict=False,
+    )
+
+    for row, pos_res in zip(rows, eval_res.position_results):
+        err = pos_res.error_result
         row.zero_error_E0 = ecc_test.initial_zero_E0
-        row.pre_rounding_P = res.pre_rounding_P
-        row.error_E = res.raw_error_E
-        row.corrected_error_Ec = res.net_error
-        row.mpe_limit = res.mpe_limit
-        row.is_pass = res.is_pass
+        row.pre_rounding_P = err.pre_rounding_P
+        row.error_E = err.raw_error_E
+        row.corrected_error_Ec = err.net_error
+        row.mpe_limit = err.mpe_limit
+        row.is_pass = err.is_pass
         row.save(
             update_fields=[
                 "zero_error_E0",
@@ -441,40 +433,18 @@ def evaluate_and_save_eccentricity(report: TestReport, ecc_test: EccentricityTes
                 "is_pass",
             ]
         )
-        max_err = max(max_err, abs(res.net_error))
-        max_mpe = max(max_mpe, res.mpe_limit)
-        if not res.is_pass:
-            all_pass = False
-        pos_inputs.append(
-            EccentricityPositionInput(
-                position_code=row.position_code,
-                load_L=row.load_L,
-                indication_I=row.indication_I,
-                delta_L=row.delta_L,
-            )
-        )
 
-    remarks = ""
-    try:
-        eval_res = evaluate_eccentricity(
-            positions=pos_inputs,
-            max_capacity=inst.max_capacity,
-            e=inst.e,
-            d=inst.d,
-            accuracy_class=inst.accuracy_class,
-            support_points=inst.support_points_count,
-            stage=stage,
-            zero_error_E0=ecc_test.initial_zero_E0,
-            max_additive_tare=inst.max_additive_tare or Decimal("0"),
-        )
-        status = VerdictStatus.PASS if eval_res.verdict == Verdict.PASS else VerdictStatus.FAIL
-    except EvaluationError as exc:
-        status = VerdictStatus.FAIL if not all_pass else VerdictStatus.INCOMPLETE
-        remarks = str(exc)
-
+    status = eval_res.verdict.value
     ecc_test.verdict = status
     ecc_test.save(update_fields=["verdict"])
-    _save_verdict(report, TestVerdict.TestCode.ECCENTRICITY, status, max_err, max_mpe, remarks=remarks)
+    _save_verdict(
+        report,
+        TestVerdict.TestCode.ECCENTRICITY,
+        status,
+        eval_res.max_abs_error,
+        eval_res.mpe_used,
+        remarks=" ".join(eval_res.remarks),
+    )
     update_overall_report_verdict(report)
     return ecc_test
 

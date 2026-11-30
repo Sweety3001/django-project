@@ -290,6 +290,7 @@ def build_approved_snapshot(
             "range_mode_display": inst.get_range_mode_display(),
             "has_auxiliary_device": inst.has_auxiliary_device,
             "is_grading_instrument": inst.is_grading_instrument,
+            "is_mechanical_digital": inst.is_mechanical_digital,
             "unit": inst.unit,
             "max_capacity": _fmt_dec(inst.max_capacity),
             "min_capacity": _fmt_dec(inst.min_capacity),

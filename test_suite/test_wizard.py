@@ -16,8 +16,14 @@ from apps.core.models import AccuracyClass, EvaluationMode, MassUnit, VerdictSta
 from apps.instruments.models import Applicant, Instrument
 from apps.reports import models as report_models
 from apps.standards.models import ReferenceStandard
-from apps.tests.models import WeighingLoadRow, WeighingPerformanceTest
-from apps.tests.services import evaluate_and_save_weighing
+from apps.tests.models import (
+    TareTest,
+    WeighingLoadRow,
+    WeighingPerformanceTest,
+    ZeroSettingRow,
+    ZeroSettingTest,
+)
+from apps.tests.services import evaluate_and_save_weighing, evaluate_and_save_zero_and_tare
 from oiml.loads import propose_weighing_schedule
 
 User = get_user_model()
@@ -472,3 +478,81 @@ class TestWeighingCompletenessRules:
         evaluate_and_save_weighing(micro_report, wt_micro)
         wt_micro.refresh_from_db()
         assert wt_micro.verdict == VerdictStatus.PASS
+
+    def test_zero_and_tare_service_uses_oiml_limits_and_mechanical_digital_flag(self, client, wizard_env):
+        # Class II instrument with auxiliary device: e=0.01 g, d=0.001 g -> zero & tare limits must be 0.25*e = 0.0025 g
+        aux_inst = Instrument.objects.create(
+            make="Sartorius",
+            model_name="Entris-Aux",
+            serial_no="AUX-TARE-1",
+            accuracy_class=AccuracyClass.CLASS_II,
+            indication_type=Instrument.IndicationType.DIGITAL,
+            unit=MassUnit.G,
+            max_capacity=Decimal("200"),
+            min_capacity=Decimal("0.02"),
+            d=Decimal("0.001"),
+            e=Decimal("0.01"),
+            n=20000,
+            has_auxiliary_device=True,
+            is_mechanical_digital=False,
+        )
+        r_aux = self._create_report(wizard_env, "R76-2026-AUX-ZT", EvaluationMode.INITIAL, inst=aux_inst)
+        zt_aux = ZeroSettingTest.objects.create(report=r_aux)
+        z_row = ZeroSettingRow.objects.create(test=zt_aux, preload_L=Decimal("0"), indication_I=Decimal("0.002"))
+        tt_aux = TareTest.objects.create(report=r_aux)
+        evaluate_and_save_zero_and_tare(
+            r_aux,
+            zt_aux,
+            tt_aux,
+            {"tare_load_T": Decimal("10"), "indication_I": Decimal("0.002"), "delta_L": None},
+        )
+        z_row.refresh_from_db()
+        tt_aux.refresh_from_db()
+        assert z_row.max_allowed_error == Decimal("0.0025")
+        assert z_row.is_pass is True
+        assert tt_aux.tare_setting_limit == Decimal("0.0025")
+        assert tt_aux.tare_setting_pass is True
+
+        # Mechanical instrument with digital indication: zero limit 0.25*e (0.0125), tare limit 0.5*d (0.025)
+        mech_inst = Instrument.objects.create(
+            make="Avery",
+            model_name="MechDig",
+            serial_no="MECH-DIG-1",
+            accuracy_class=AccuracyClass.CLASS_III,
+            indication_type=Instrument.IndicationType.DIGITAL,
+            unit=MassUnit.KG,
+            max_capacity=Decimal("150"),
+            min_capacity=Decimal("1"),
+            d=Decimal("0.05"),
+            e=Decimal("0.05"),
+            n=3000,
+            is_mechanical_digital=True,
+        )
+        r_mech = self._create_report(wizard_env, "R76-2026-MECH-ZT", EvaluationMode.INITIAL, inst=mech_inst)
+        zt_mech = ZeroSettingTest.objects.create(report=r_mech)
+        z_row_m = ZeroSettingRow.objects.create(test=zt_mech, preload_L=Decimal("0"), indication_I=Decimal("0.020"))
+        tt_mech = TareTest.objects.create(report=r_mech)
+        evaluate_and_save_zero_and_tare(
+            r_mech,
+            zt_mech,
+            tt_mech,
+            {"tare_load_T": Decimal("20"), "indication_I": Decimal("0.020"), "delta_L": None},
+        )
+        z_row_m.refresh_from_db()
+        tt_mech.refresh_from_db()
+        assert z_row_m.max_allowed_error == Decimal("0.0125")
+        assert z_row_m.is_pass is False
+        assert tt_mech.tare_setting_limit == Decimal("0.025")
+        assert tt_mech.tare_setting_pass is True
+
+        # Live preview endpoint exposes both zero limit and tare_limit from oiml/
+        client.force_login(wizard_env["tester"])
+        prev_resp = client.post(
+            reverse("tests:wizard_preview", args=[r_mech.pk, "zero_tare"]),
+            data=json.dumps({"zero_rows": [{"preload_L": "0", "indication_I": "0.020"}], "tare_rows": []}),
+            content_type="application/json",
+        )
+        assert prev_resp.status_code == 200
+        pdata = prev_resp.json()
+        assert pdata["limit"] == "0.0125"
+        assert pdata["tare_limit"] == "0.025"

@@ -364,6 +364,39 @@ class TestZeroSettingAndTareEvaluator:
         )
         assert res_fail.verdict == Verdict.FAIL
 
+    def test_zero_and_tare_limits_respect_clause_452_and_463(self):
+        # Auxiliary device (e=0.01 g, d=0.001 g) does NOT alter Clause 4.5.2 or Clause 4.6.3 limits:
+        # zero_limit = 0.25*e = 0.0025 g; tare_limit = 0.25*e = 0.0025 g
+        res_aux = evaluate_zero_setting_and_tare(
+            zero_checks=[ZeroSettingInput(preload_L="0", indication_I="0.002", delta_L=None)],
+            e="0.01",
+            d="0.001",
+            accuracy_class="II",
+            has_auxiliary_device=True,
+            is_mechanical_digital=False,
+            tare_setting_checks=[TareSettingInput(tare_load_T="10", indication_I="0.002", delta_L=None)],
+        )
+        assert res_aux.accuracy_limit == Decimal("0.0025")
+        assert res_aux.tare_limit == Decimal("0.0025")
+        assert res_aux.zero_verdict == Verdict.PASS
+        assert res_aux.tare_verdict == Verdict.PASS
+
+        # Mechanical instrument with digital indication (Clause 4.6.3):
+        # zero_limit stays 0.25*e (0.0125), tare_limit is 0.5*d (0.025 when e=d=0.05)
+        res_mech = evaluate_zero_setting_and_tare(
+            zero_checks=[ZeroSettingInput(preload_L="0", indication_I="0.020", delta_L=None)],
+            e="0.05",
+            d="0.05",
+            accuracy_class="III",
+            is_mechanical_digital=True,
+            tare_setting_checks=[TareSettingInput(tare_load_T="20", indication_I="0.020", delta_L=None)],
+        )
+        assert res_mech.accuracy_limit == Decimal("0.0125")
+        assert res_mech.tare_limit == Decimal("0.025")
+        assert res_mech.zero_verdict == Verdict.FAIL
+        assert res_mech.tare_verdict == Verdict.PASS
+        assert res_mech.verdict == Verdict.FAIL
+
 
 class TestSensitivityEvaluator:
     def test_sensitivity_pass_fail_and_min_two_loads(self):
