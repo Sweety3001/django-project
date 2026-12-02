@@ -21,14 +21,6 @@
 {% endblock %}
 
 {% block content %}
-<style>
-@media print {
-    @page { size: A4 portrait; margin: 12mm; }
-    .navbar, footer, .sticky-action-bar, .no-print { display: none !important; }
-    .collapse { display: block !important; height: auto !important; visibility: visible !important; }
-    .card { break-inside: avoid; box-shadow: none !important; }
-}
-</style>
 
 <!-- Overall Conformity Banner -->
 <div class="card mb-3 border-start border-4 {% if report.overall_verdict == 'PASS' %}border-success{% elif report.overall_verdict == 'FAIL' %}border-danger{% else %}border-warning{% endif %}">

@@ -1,0 +1,213 @@
+/* ==========================================================================
+   NAWI Test Reports — Unified Design Tokens (Light + Dark Theme)
+   Offline-first, system font stack, WCAG AA contrast, reduced-motion aware
+   ========================================================================== */
+
+:root {
+    color-scheme: light;
+
+    /* Brand Accent (Deep Metrology Blue) */
+    --nawi-accent: #1b4f72;
+    --nawi-accent-hover: #143d59;
+    --nawi-accent-light: #24648f;
+    --nawi-accent-soft: #eaf2f8;
+    --nawi-accent-ring: rgba(27, 79, 114, 0.24);
+    --nawi-accent-gradient: linear-gradient(160deg, #1b4f72 0%, #133852 60%, #0e2a3f 100%);
+
+    /* Neutrals & Surfaces */
+    --nawi-bg: #f5f7fa;
+    --nawi-surface: #ffffff;
+    --nawi-surface-subtle: #f8fafc;
+    --nawi-surface-hover: #f1f5f9;
+    --nawi-border: #d8e0e8;
+    --nawi-border-strong: #c2cdd8;
+    --nawi-text: #18212b;
+    --nawi-muted: #526071;
+    --nawi-input-bg: #ffffff;
+    --nawi-sticky-bg: rgba(255, 255, 255, 0.94);
+
+    /* Shell (Sidebar + Top Bar) */
+    --nawi-sidebar-width: 240px;
+    --nawi-sidebar-rail-width: 68px;
+    --nawi-topbar-height: 56px;
+    --nawi-sidebar-bg: #ffffff;
+    --nawi-sidebar-border: #e1e7ee;
+    --nawi-sidebar-text: #334155;
+    --nawi-sidebar-muted: #64748b;
+    --nawi-sidebar-hover: #f1f5f9;
+    --nawi-sidebar-active-bg: #eaf2f8;
+    --nawi-sidebar-active-fg: #1b4f72;
+
+    /* Semantic Status & Verdict Tokens (WCAG AA compliant) */
+    --nawi-pass-bg: #e7f4ec;
+    --nawi-pass-fg: #115c34;
+    --nawi-pass-border: #b7dfc6;
+    --nawi-fail-bg: #fbeaea;
+    --nawi-fail-fg: #941b1b;
+    --nawi-fail-border: #f0baba;
+    --nawi-warn-bg: #fef5e1;
+    --nawi-warn-fg: #7a4d00;
+    --nawi-warn-border: #f3d493;
+    --nawi-info-bg: #e6f0f8;
+    --nawi-info-fg: #144970;
+    --nawi-info-border: #b5d2e8;
+    --nawi-muted-bg: #ebeff3;
+    --nawi-muted-fg: #3e4c5c;
+    --nawi-muted-border: #cfd7e0;
+
+    /* Measurement Row Highlighting */
+    --nawi-row-pass-bg: #f3faf5;
+    --nawi-row-fail-bg: #fdf2f2;
+    --nawi-row-warn-bg: #fffaf0;
+
+    /* Radius Scale */
+    --nawi-radius: 12px;
+    --nawi-radius-md: 10px;
+    --nawi-radius-sm: 8px;
+    --nawi-radius-pill: 999px;
+
+    /* Shadow Scale */
+    --nawi-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --nawi-shadow-md: 0 6px 18px rgba(15, 23, 42, 0.06);
+    --nawi-shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.09);
+
+    /* Spacing Scale */
+    --nawi-space-1: 0.25rem;
+    --nawi-space-2: 0.5rem;
+    --nawi-space-3: 1rem;
+    --nawi-space-4: 1.5rem;
+    --nawi-space-5: 2rem;
+    --nawi-space-6: 3rem;
+
+    /* Typography Scale */
+    --nawi-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --nawi-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --nawi-text-xs: 0.75rem;
+    --nawi-text-sm: 0.875rem;
+    --nawi-text-base: 1rem;
+    --nawi-text-lg: 1.125rem;
+    --nawi-text-xl: 1.5rem;
+
+    /* Motion */
+    --nawi-dur-fast: 120ms;
+    --nawi-dur-base: 200ms;
+    --nawi-dur-slow: 320ms;
+    --nawi-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Dark theme tokens (automatic system preference unless light forced, or manual data-theme="dark") */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        color-scheme: dark;
+
+        --nawi-accent: #5ba4d6;
+        --nawi-accent-hover: #7ab6e0;
+        --nawi-accent-light: #89c1e8;
+        --nawi-accent-soft: rgba(91, 164, 214, 0.16);
+        --nawi-accent-ring: rgba(91, 164, 214, 0.32);
+
+        --nawi-bg: #0e1319;
+        --nawi-surface: #151c24;
+        --nawi-surface-subtle: #1a232d;
+        --nawi-surface-hover: #1f2a36;
+        --nawi-border: #2a3543;
+        --nawi-border-strong: #3a4859;
+        --nawi-text: #eef2f6;
+        --nawi-muted: #9aa7b6;
+        --nawi-input-bg: #10161d;
+        --nawi-sticky-bg: rgba(21, 28, 36, 0.94);
+
+        --nawi-sidebar-bg: #121820;
+        --nawi-sidebar-border: #25303d;
+        --nawi-sidebar-text: #d6e0eb;
+        --nawi-sidebar-muted: #8a99aa;
+        --nawi-sidebar-hover: #1b2430;
+        --nawi-sidebar-active-bg: rgba(91, 164, 214, 0.16);
+        --nawi-sidebar-active-fg: #7ab6e0;
+
+        --nawi-pass-bg: rgba(25, 135, 84, 0.18);
+        --nawi-pass-fg: #75dba8;
+        --nawi-pass-border: rgba(117, 219, 168, 0.32);
+        --nawi-fail-bg: rgba(220, 53, 69, 0.18);
+        --nawi-fail-fg: #f8a4ab;
+        --nawi-fail-border: rgba(248, 164, 171, 0.32);
+        --nawi-warn-bg: rgba(245, 158, 11, 0.18);
+        --nawi-warn-fg: #fcd37a;
+        --nawi-warn-border: rgba(252, 211, 122, 0.32);
+        --nawi-info-bg: rgba(59, 130, 246, 0.18);
+        --nawi-info-fg: #93c5fd;
+        --nawi-info-border: rgba(147, 197, 253, 0.32);
+        --nawi-muted-bg: rgba(148, 163, 184, 0.16);
+        --nawi-muted-fg: #cbd5e1;
+        --nawi-muted-border: rgba(203, 213, 225, 0.24);
+
+        --nawi-row-pass-bg: rgba(25, 135, 84, 0.11);
+        --nawi-row-fail-bg: rgba(220, 53, 69, 0.12);
+        --nawi-row-warn-bg: rgba(245, 158, 11, 0.11);
+
+        --nawi-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+        --nawi-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.32);
+        --nawi-shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.42);
+    }
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --nawi-accent: #5ba4d6;
+    --nawi-accent-hover: #7ab6e0;
+    --nawi-accent-light: #89c1e8;
+    --nawi-accent-soft: rgba(91, 164, 214, 0.16);
+    --nawi-accent-ring: rgba(91, 164, 214, 0.32);
+
+    --nawi-bg: #0e1319;
+    --nawi-surface: #151c24;
+    --nawi-surface-subtle: #1a232d;
+    --nawi-surface-hover: #1f2a36;
+    --nawi-border: #2a3543;
+    --nawi-border-strong: #3a4859;
+    --nawi-text: #eef2f6;
+    --nawi-muted: #9aa7b6;
+    --nawi-input-bg: #10161d;
+    --nawi-sticky-bg: rgba(21, 28, 36, 0.94);
+
+    --nawi-sidebar-bg: #121820;
+    --nawi-sidebar-border: #25303d;
+    --nawi-sidebar-text: #d6e0eb;
+    --nawi-sidebar-muted: #8a99aa;
+    --nawi-sidebar-hover: #1b2430;
+    --nawi-sidebar-active-bg: rgba(91, 164, 214, 0.16);
+    --nawi-sidebar-active-fg: #7ab6e0;
+
+    --nawi-pass-bg: rgba(25, 135, 84, 0.18);
+    --nawi-pass-fg: #75dba8;
+    --nawi-pass-border: rgba(117, 219, 168, 0.32);
+    --nawi-fail-bg: rgba(220, 53, 69, 0.18);
+    --nawi-fail-fg: #f8a4ab;
+    --nawi-fail-border: rgba(248, 164, 171, 0.32);
+    --nawi-warn-bg: rgba(245, 158, 11, 0.18);
+    --nawi-warn-fg: #fcd37a;
+    --nawi-warn-border: rgba(252, 211, 122, 0.32);
+    --nawi-info-bg: rgba(59, 130, 246, 0.18);
+    --nawi-info-fg: #93c5fd;
+    --nawi-info-border: rgba(147, 197, 253, 0.32);
+    --nawi-muted-bg: rgba(148, 163, 184, 0.16);
+    --nawi-muted-fg: #cbd5e1;
+    --nawi-muted-border: rgba(203, 213, 225, 0.24);
+
+    --nawi-row-pass-bg: rgba(25, 135, 84, 0.11);
+    --nawi-row-fail-bg: rgba(220, 53, 69, 0.12);
+    --nawi-row-warn-bg: rgba(245, 158, 11, 0.11);
+
+    --nawi-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+    --nawi-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.32);
+    --nawi-shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.42);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --nawi-dur-fast: 0ms;
+        --nawi-dur-base: 0ms;
+        --nawi-dur-slow: 0ms;
+    }
+}

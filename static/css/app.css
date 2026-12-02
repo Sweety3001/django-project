@@ -1,57 +1,33 @@
-/* NAWI R 76-2 Metrology Lab UI — Restrained Neutral Palette & Single Accent */
-:root {
-    --nawi-accent: #1b4f72;
-    --nawi-accent-hover: #143d59;
-    --nawi-accent-soft: #edf4f8;
-    --nawi-bg: #f5f7f9;
-    --nawi-surface: #ffffff;
-    --nawi-border: #dce2e8;
-    --nawi-text: #1c2430;
-    --nawi-muted: #526071;
-    --nawi-radius: 0.5rem;
-    --nawi-radius-sm: 0.35rem;
-    --nawi-space-1: 0.25rem;
-    --nawi-space-2: 0.5rem;
-    --nawi-space-3: 1rem;
-    --nawi-space-4: 1.5rem;
-    --nawi-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --nawi-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+/* ==========================================================================
+   NAWI Test Reports — Application Stylesheet (consumes theme.css tokens)
+   ========================================================================== */
 
-    /* Status & Verdict Tokens (WCAG AA compliant) */
-    --nawi-pass-bg: #e7f4ec;
-    --nawi-pass-fg: #115c34;
-    --nawi-fail-bg: #fbeaea;
-    --nawi-fail-fg: #941b1b;
-    --nawi-warn-bg: #fef5e1;
-    --nawi-warn-fg: #7a4d00;
-    --nawi-info-bg: #e6f0f8;
-    --nawi-info-fg: #144970;
-    --nawi-muted-bg: #ebeff3;
-    --nawi-muted-fg: #3e4c5c;
-}
-
-html, body {
-    height: 100%;
-}
-
+html,
 body {
+    min-height: 100%;
     font-family: var(--nawi-font-sans);
     background-color: var(--nawi-bg);
     color: var(--nawi-text);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+}
+
+body {
     display: flex;
     flex-direction: column;
 }
 
-main {
-    flex: 1 0 auto;
+a {
+    color: var(--nawi-accent);
+    transition: color var(--nawi-dur-fast) ease;
 }
 
-footer.nawi-footer {
-    flex-shrink: 0;
-    background-color: var(--nawi-surface);
-    border-top: 1px solid var(--nawi-border);
-    color: var(--nawi-muted);
-    font-size: 0.85rem;
+a:hover {
+    color: var(--nawi-accent-hover);
+}
+
+.text-muted {
+    color: var(--nawi-muted) !important;
 }
 
 /* Accessibility: Skip Link & Visible Focus */
@@ -61,8 +37,8 @@ footer.nawi-footer {
     top: 0;
     z-index: 2000;
     background: var(--nawi-accent);
-    color: #fff;
-    padding: 0.5rem 1rem;
+    color: #ffffff;
+    padding: 0.55rem 1rem;
     border-radius: 0 0 var(--nawi-radius-sm) 0;
     text-decoration: none;
     font-weight: 600;
@@ -71,45 +47,338 @@ footer.nawi-footer {
 .skip-link:focus {
     left: 0.5rem;
     top: 0.5rem;
+    color: #ffffff;
 }
 
 :focus-visible {
-    outline: 3px solid #2b7bbb !important;
+    outline: 3px solid var(--nawi-accent);
     outline-offset: 2px;
 }
 
-/* Navbar */
-.nawi-navbar {
-    background-color: #16222f;
-    border-bottom: 3px solid var(--nawi-accent);
+/* Page-to-Page View Transition & Content Entry (respects reduced motion) */
+@view-transition {
+    navigation: auto;
 }
 
-.nawi-navbar .nav-link {
-    color: rgba(255, 255, 255, 0.82);
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 180ms;
+}
+
+.app-sidebar {
+    view-transition-name: nawi-sidebar;
+}
+
+.app-topbar {
+    view-transition-name: nawi-topbar;
+}
+
+.app-main-content {
+    view-transition-name: nawi-main;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .app-main-enter {
+        animation: nawiMainEnter var(--nawi-dur-base) var(--nawi-ease) both;
+    }
+
+    @keyframes nawiMainEnter {
+        from {
+            opacity: 0;
+            transform: translateY(5px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+}
+
+/* ==========================================================================
+   App Shell (240px Collapsible Sidebar + Slim 56px Top Bar)
+   ========================================================================== */
+.app-shell {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+@media (min-width: 992px) {
+    .app-shell {
+        flex-direction: row;
+    }
+}
+
+.app-sidebar {
+    background-color: var(--nawi-sidebar-bg);
+    border-right: 1px solid var(--nawi-sidebar-border);
+    color: var(--nawi-sidebar-text);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    transition: width var(--nawi-dur-base) var(--nawi-ease);
+}
+
+@media (min-width: 992px) {
+    .app-sidebar {
+        width: var(--nawi-sidebar-width);
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
+        overflow-x: hidden;
+    }
+
+    body.sidebar-collapsed .app-sidebar {
+        width: var(--nawi-sidebar-rail-width);
+    }
+
+    body.sidebar-collapsed .app-sidebar .sidebar-label,
+    body.sidebar-collapsed .app-sidebar .sidebar-group-title,
+    body.sidebar-collapsed .app-sidebar .sidebar-brand-text {
+        display: none;
+    }
+
+    body.sidebar-collapsed .app-sidebar .sidebar-link {
+        justify-content: center;
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    body.sidebar-collapsed .app-sidebar .sidebar-brand {
+        justify-content: center;
+        padding-left: 0;
+        padding-right: 0;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .app-sidebar.offcanvas-lg {
+        width: 268px;
+        background-color: var(--nawi-sidebar-bg);
+        color: var(--nawi-sidebar-text);
+    }
+}
+
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.85rem 1rem;
+    height: var(--nawi-topbar-height);
+    border-bottom: 1px solid var(--nawi-sidebar-border);
+    text-decoration: none;
+    color: var(--nawi-text);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.sidebar-brand-mark {
+    width: 32px;
+    height: 32px;
     border-radius: var(--nawi-radius-sm);
-    padding: 0.45rem 0.75rem;
-}
-
-.nawi-navbar .nav-link:hover {
-    color: #ffffff;
-    background-color: rgba(255, 255, 255, 0.08);
-}
-
-.nawi-navbar .nav-link.active {
-    color: #ffffff;
     background-color: var(--nawi-accent);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.sidebar-nav {
+    padding: 0.75rem 0.65rem;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+}
+
+.sidebar-group-title {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--nawi-sidebar-muted);
+    padding: 0 0.65rem 0.35rem;
+}
+
+.sidebar-link {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.5rem 0.7rem;
+    border-radius: var(--nawi-radius-sm);
+    color: var(--nawi-sidebar-text);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background-color var(--nawi-dur-fast) ease, color var(--nawi-dur-fast) ease, transform var(--nawi-dur-fast) ease;
+}
+
+.sidebar-link:hover {
+    background-color: var(--nawi-sidebar-hover);
+    color: var(--nawi-text);
+}
+
+.sidebar-link.active {
+    background-color: var(--nawi-sidebar-active-bg);
+    color: var(--nawi-sidebar-active-fg);
     font-weight: 600;
 }
 
-/* Accent Overrides */
-.btn-primary {
-    background-color: var(--nawi-accent);
-    border-color: var(--nawi-accent);
+.sidebar-link svg {
+    flex-shrink: 0;
+    opacity: 0.85;
 }
 
-.btn-primary:hover, .btn-primary:focus {
-    background-color: var(--nawi-accent-hover);
-    border-color: var(--nawi-accent-hover);
+.sidebar-link.active svg {
+    opacity: 1;
+}
+
+.sidebar-footer-toggle {
+    border-top: 1px solid var(--nawi-sidebar-border);
+    padding: 0.6rem 0.65rem;
+}
+
+.app-workspace {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.app-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+    min-height: var(--nawi-topbar-height);
+    background-color: var(--nawi-sticky-bg);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--nawi-border);
+    padding: 0.5rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.app-topbar-search {
+    max-width: 280px;
+    width: 100%;
+}
+
+.app-topbar-search .form-control {
+    height: 36px;
+    font-size: 0.875rem;
+    padding-left: 2rem;
+    border-radius: var(--nawi-radius-sm);
+}
+
+.app-topbar-search-icon {
+    position: absolute;
+    left: 0.65rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--nawi-muted);
+    pointer-events: none;
+}
+
+.app-content-wrap {
+    flex: 1 0 auto;
+    padding: 1.5rem 1.25rem 2.5rem;
+    max-width: 1360px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+@media (min-width: 768px) {
+    .app-content-wrap {
+        padding: 1.75rem 2rem 3rem;
+    }
+}
+
+footer.nawi-footer {
+    flex-shrink: 0;
+    background-color: var(--nawi-surface);
+    border-top: 1px solid var(--nawi-border);
+    color: var(--nawi-muted);
+    font-size: 0.825rem;
+}
+
+/* Breadcrumbs & Page Headers */
+.nawi-breadcrumbs {
+    font-size: 0.8375rem;
+    margin-bottom: 0;
+}
+
+.nawi-breadcrumbs .breadcrumb {
+    margin-bottom: 0;
+}
+
+.nawi-breadcrumbs .breadcrumb-item a {
+    color: var(--nawi-muted);
+    text-decoration: none;
+}
+
+.nawi-breadcrumbs .breadcrumb-item a:hover {
+    color: var(--nawi-accent);
+    text-decoration: underline;
+}
+
+.nawi-breadcrumbs .breadcrumb-item.active {
+    color: var(--nawi-text);
+    font-weight: 500;
+}
+
+.page-header {
+    border-bottom: 1px solid var(--nawi-border);
+    padding-bottom: 0.9rem;
+    margin-bottom: 1.35rem;
+}
+
+/* ==========================================================================
+   Bootstrap Component Restyling (12px radius, soft borders, calm states)
+   ========================================================================== */
+.card {
+    background-color: var(--nawi-surface);
+    color: var(--nawi-text);
+    border: 1px solid var(--nawi-border);
+    border-radius: var(--nawi-radius);
+    box-shadow: var(--nawi-shadow-sm);
+    transition: box-shadow var(--nawi-dur-base) var(--nawi-ease), border-color var(--nawi-dur-base) ease;
+}
+
+.card-header {
+    background-color: var(--nawi-surface-subtle);
+    color: var(--nawi-text);
+    border-bottom: 1px solid var(--nawi-border);
+    border-top-left-radius: calc(var(--nawi-radius) - 1px) !important;
+    border-top-right-radius: calc(var(--nawi-radius) - 1px) !important;
+    font-weight: 600;
+}
+
+.btn {
+    border-radius: var(--nawi-radius-sm);
+    font-weight: 500;
+    transition: background-color var(--nawi-dur-fast) ease, border-color var(--nawi-dur-fast) ease, color var(--nawi-dur-fast) ease, transform var(--nawi-dur-fast) ease, box-shadow var(--nawi-dur-fast) ease;
+}
+
+.btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.btn-primary {
+    background-color: #1b4f72;
+    border-color: #1b4f72;
+    color: #ffffff;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+    background-color: #143d59;
+    border-color: #143d59;
+    color: #ffffff;
 }
 
 .btn-outline-primary {
@@ -118,33 +387,94 @@ footer.nawi-footer {
 }
 
 .btn-outline-primary:hover {
-    background-color: var(--nawi-accent);
+    background-color: #1b4f72;
+    border-color: #1b4f72;
+    color: #ffffff;
+}
+
+.btn-outline-secondary {
+    color: var(--nawi-text);
+    border-color: var(--nawi-border-strong);
+}
+
+.btn-outline-secondary:hover {
+    background-color: var(--nawi-surface-hover);
+    border-color: var(--nawi-border-strong);
+    color: var(--nawi-text);
+}
+
+.form-control,
+.form-select {
+    background-color: var(--nawi-input-bg);
+    color: var(--nawi-text);
+    border: 1px solid var(--nawi-border);
+    border-radius: var(--nawi-radius-md);
+    transition: border-color var(--nawi-dur-fast) ease, box-shadow var(--nawi-dur-fast) ease;
+}
+
+.form-control:focus,
+.form-select:focus {
+    background-color: var(--nawi-input-bg);
+    color: var(--nawi-text);
     border-color: var(--nawi-accent);
-    color: #fff;
+    box-shadow: 0 0 0 3px var(--nawi-accent-ring);
 }
 
-a {
-    color: var(--nawi-accent);
+.form-control::placeholder {
+    color: var(--nawi-muted);
+    opacity: 0.78;
 }
 
-/* Cards & Headings */
-.card {
+.input-group-text {
+    background-color: var(--nawi-surface-subtle);
+    color: var(--nawi-muted);
+    border-color: var(--nawi-border);
+    border-radius: var(--nawi-radius-md);
+}
+
+.dropdown-menu,
+.modal-content,
+.toast {
     background-color: var(--nawi-surface);
+    color: var(--nawi-text);
     border: 1px solid var(--nawi-border);
     border-radius: var(--nawi-radius);
-    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    box-shadow: var(--nawi-shadow-lg);
 }
 
-.card-header {
-    background-color: #f9fbfc;
-    border-bottom: 1px solid var(--nawi-border);
-    font-weight: 600;
+.dropdown-item {
+    color: var(--nawi-text);
+    border-radius: 6px;
+    transition: background-color var(--nawi-dur-fast) ease;
 }
 
-.page-header {
-    border-bottom: 1px solid var(--nawi-border);
-    padding-bottom: 0.75rem;
-    margin-bottom: 1.25rem;
+.dropdown-item:hover,
+.dropdown-item:focus {
+    background-color: var(--nawi-surface-hover);
+    color: var(--nawi-text);
+}
+
+.dropdown-divider,
+.modal-header,
+.modal-footer {
+    border-color: var(--nawi-border);
+}
+
+.pagination .page-link {
+    background-color: var(--nawi-surface);
+    color: var(--nawi-text);
+    border-color: var(--nawi-border);
+    transition: background-color var(--nawi-dur-fast) ease;
+}
+
+.pagination .page-link:hover {
+    background-color: var(--nawi-surface-hover);
+}
+
+.pagination .page-item.active .page-link {
+    background-color: #1b4f72;
+    border-color: #1b4f72;
+    color: #ffffff;
 }
 
 /* Badges (high contrast, always paired with text) */
@@ -152,23 +482,38 @@ a {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.25rem 0.55rem;
+    padding: 0.28rem 0.6rem;
     font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.2;
-    border-radius: 999px;
+    border-radius: var(--nawi-radius-pill);
     border: 1px solid transparent;
     white-space: nowrap;
+    transition: background-color var(--nawi-dur-fast) ease, color var(--nawi-dur-fast) ease, border-color var(--nawi-dur-fast) ease;
 }
 
-.nawi-badge-pass { background: var(--nawi-pass-bg); color: var(--nawi-pass-fg); border-color: #b7dfc6; }
-.nawi-badge-fail { background: var(--nawi-fail-bg); color: var(--nawi-fail-fg); border-color: #f0baba; }
-.nawi-badge-warn { background: var(--nawi-warn-bg); color: var(--nawi-warn-fg); border-color: #f3d493; }
-.nawi-badge-info { background: var(--nawi-info-bg); color: var(--nawi-info-fg); border-color: #b5d2e8; }
-.nawi-badge-muted { background: var(--nawi-muted-bg); color: var(--nawi-muted-fg); border-color: #cfd7e0; }
+.nawi-badge-pass { background: var(--nawi-pass-bg); color: var(--nawi-pass-fg); border-color: var(--nawi-pass-border); }
+.nawi-badge-fail { background: var(--nawi-fail-bg); color: var(--nawi-fail-fg); border-color: var(--nawi-fail-border); }
+.nawi-badge-warn { background: var(--nawi-warn-bg); color: var(--nawi-warn-fg); border-color: var(--nawi-warn-border); }
+.nawi-badge-info { background: var(--nawi-info-bg); color: var(--nawi-info-fg); border-color: var(--nawi-info-border); }
+.nawi-badge-muted { background: var(--nawi-muted-bg); color: var(--nawi-muted-fg); border-color: var(--nawi-muted-border); }
 
 /* Tables & Numerical Alignment */
-.font-monospace, .num-cell {
+.table {
+    color: var(--nawi-text);
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--nawi-text);
+    --bs-table-hover-bg: var(--nawi-surface-hover);
+    --bs-table-hover-color: var(--nawi-text);
+    --bs-table-border-color: var(--nawi-border);
+}
+
+.table tbody tr {
+    transition: background-color var(--nawi-dur-fast) ease;
+}
+
+.font-monospace,
+.num-cell {
     font-family: var(--nawi-font-mono) !important;
     font-variant-numeric: tabular-nums;
 }
@@ -178,11 +523,11 @@ a {
 }
 
 .table > thead th {
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     text-transform: uppercase;
     letter-spacing: 0.03em;
     color: var(--nawi-muted);
-    background-color: #f8fafc;
+    background-color: var(--nawi-surface-subtle);
     border-bottom: 2px solid var(--nawi-border);
     white-space: nowrap;
 }
@@ -199,9 +544,39 @@ a {
 }
 
 /* Row Evaluation Highlighting */
-tr.row-pass > td { background-color: #f3faf5 !important; }
-tr.row-fail > td { background-color: #fdf2f2 !important; }
-tr.row-incomplete > td { background-color: #fffaf0 !important; }
+tr.row-pass > td { background-color: var(--nawi-row-pass-bg) !important; }
+tr.row-fail > td { background-color: var(--nawi-row-fail-bg) !important; }
+tr.row-incomplete > td { background-color: var(--nawi-row-warn-bg) !important; }
+
+/* Summary Strip Tiles & Hover Lift */
+.stat-tile {
+    background: var(--nawi-surface);
+    border: 1px solid var(--nawi-border);
+    border-radius: var(--nawi-radius);
+    padding: 0.85rem 1rem;
+    box-shadow: var(--nawi-shadow-sm);
+    transition: transform var(--nawi-dur-base) var(--nawi-ease), box-shadow var(--nawi-dur-base) var(--nawi-ease), border-color var(--nawi-dur-fast) ease;
+}
+
+a.stat-tile:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--nawi-shadow-md);
+    border-color: var(--nawi-border-strong);
+}
+
+.stat-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--nawi-muted);
+}
+
+.stat-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
 
 /* Forms & Fieldsets */
 fieldset.nawi-fieldset {
@@ -209,7 +584,7 @@ fieldset.nawi-fieldset {
     border-radius: var(--nawi-radius);
     padding: 1rem 1.25rem;
     margin-bottom: 1.25rem;
-    background-color: #fcfdfe;
+    background-color: var(--nawi-surface-subtle);
 }
 
 fieldset.nawi-fieldset legend {
@@ -223,9 +598,17 @@ fieldset.nawi-fieldset legend {
 }
 
 .asteriskField {
-    color: #b42318;
+    color: var(--nawi-fail-fg);
     margin-left: 0.15rem;
     font-weight: 700;
+}
+
+/* Floating labels inside crisp theme */
+.form-floating > label::after,
+.form-floating > .form-control:focus ~ label::after,
+.form-floating > .form-control:not(:placeholder-shown) ~ label::after,
+.form-floating > .form-select ~ label::after {
+    background-color: transparent !important;
 }
 
 /* Wizard Stepper & Sticky Action Bars */
@@ -249,10 +632,16 @@ fieldset.nawi-fieldset legend {
     color: var(--nawi-muted);
     padding: 0.4rem 0.7rem;
     border-radius: var(--nawi-radius-sm);
+    transition: background-color var(--nawi-dur-fast) ease, color var(--nawi-dur-fast) ease;
+}
+
+.wizard-stepper .nav-link:hover:not(.disabled) {
+    background-color: var(--nawi-surface-hover);
+    color: var(--nawi-text);
 }
 
 .wizard-stepper .nav-link.active {
-    background-color: var(--nawi-accent);
+    background-color: #1b4f72;
     color: #ffffff;
     font-weight: 600;
 }
@@ -274,15 +663,15 @@ fieldset.nawi-fieldset legend {
     position: sticky;
     bottom: 0;
     z-index: 100;
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(4px);
+    background: var(--nawi-sticky-bg);
+    backdrop-filter: blur(8px);
     border-top: 1px solid var(--nawi-border);
+    border-radius: 0 0 var(--nawi-radius) var(--nawi-radius);
     padding: 0.75rem 1rem;
     margin-top: 1rem;
-    box-shadow: 0 -2px 8px rgba(16, 24, 40, 0.06);
+    box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.06);
 }
 
-/* Measurement formset inputs */
 .wizard-table input[type="number"],
 .wizard-table input[type="text"],
 .wizard-table select {
@@ -295,18 +684,80 @@ fieldset.nawi-fieldset legend {
     text-align: right;
 }
 
-/* Summary Strip Cards */
-.stat-tile {
-    background: var(--nawi-surface);
-    border: 1px solid var(--nawi-border);
-    border-radius: var(--nawi-radius);
-    padding: 0.75rem 1rem;
+/* Skeleton Loader Placeholders (reserved space, reduced-motion safe) */
+.nawi-skeleton {
+    display: inline-block;
+    min-width: 3rem;
+    height: 1rem;
+    border-radius: 6px;
+    background: var(--nawi-muted-bg);
+    vertical-align: middle;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+    .nawi-skeleton {
+        background: linear-gradient(90deg, var(--nawi-muted-bg) 25%, var(--nawi-surface-hover) 50%, var(--nawi-muted-bg) 75%);
+        background-size: 200% 100%;
+        animation: nawiSkeletonPulse 1.1s ease-in-out infinite;
+    }
+
+    @keyframes nawiSkeletonPulse {
+        0% { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+    }
+}
+
+/* Toast Stack */
+.nawi-toast-container {
+    z-index: 1090;
+    pointer-events: none;
+}
+
+.nawi-toast-container .toast {
+    pointer-events: auto;
+    min-width: 280px;
+    max-width: 380px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .nawi-toast-container .toast.showing,
+    .nawi-toast-container .toast.show {
+        animation: nawiToastIn var(--nawi-dur-base) var(--nawi-ease) both;
+    }
+
+    @keyframes nawiToastIn {
+        from { opacity: 0; transform: translateX(12px); }
+        to { opacity: 1; transform: translateX(0); }
+    }
+}
+
+/* Empty State Card */
+.nawi-empty-state {
+    border: 1px dashed var(--nawi-border-strong);
+    background-color: var(--nawi-surface);
+    border-radius: var(--nawi-radius);
+    padding: 2.25rem 1.25rem;
+    text-align: center;
+}
+
+/* Collapsible Accordion Chevron */
+.collapse-toggle-btn[aria-expanded="true"] .collapse-chevron {
+    transform: rotate(180deg);
+}
+
+.collapse-chevron {
+    transition: transform var(--nawi-dur-base) var(--nawi-ease);
+}
+
+/* Report Detail Conformity Border Accents */
+.conformity-pass { border-left: 4px solid #1b8a4b !important; }
+.conformity-fail { border-left: 4px solid #c92a2a !important; }
+.conformity-incomplete { border-left: 4px solid #d97706 !important; }
 
 /* Print Stylesheet (A4 Clean Lab Output) */
 @media print {
     @page {
-        size: A4;
+        size: A4 portrait;
         margin: 12mm;
     }
 
@@ -316,17 +767,24 @@ fieldset.nawi-fieldset legend {
         font-size: 10pt;
     }
 
+    .app-sidebar,
+    .app-topbar,
     nav.navbar,
     footer.nawi-footer,
     .no-print,
     .sticky-action-bar,
+    .nawi-toast-container,
     .btn,
     .alert-dismissible,
     .skip-link {
         display: none !important;
     }
 
+    .app-shell,
+    .app-workspace,
+    .app-content-wrap,
     .container {
+        display: block !important;
         max-width: 100% !important;
         width: 100% !important;
         padding: 0 !important;
@@ -356,8 +814,8 @@ fieldset.nawi-fieldset legend {
     }
 
     .nawi-badge {
-        border: 1px solid #555 !important;
-        color: #000 !important;
-        background: #fff !important;
+        border: 1px solid #555555 !important;
+        color: #000000 !important;
+        background: #ffffff !important;
     }
 }
