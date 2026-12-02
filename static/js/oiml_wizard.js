@@ -12,10 +12,12 @@
     }
 
     function badgeHtml(status) {
-        if (status === "PASS") return '<span class="badge bg-success">PASS</span>';
-        if (status === "FAIL") return '<span class="badge bg-danger">FAIL</span>';
-        if (status === "ERROR") return '<span class="badge bg-warning text-dark">ERR</span>';
-        return '<span class="badge bg-secondary">-</span>';
+        if (status === "PASS") return '<span class="nawi-badge nawi-badge-pass">Pass</span>';
+        if (status === "FAIL") return '<span class="nawi-badge nawi-badge-fail">Fail</span>';
+        if (status === "INCOMPLETE") return '<span class="nawi-badge nawi-badge-warn">Incomplete</span>';
+        if (status === "NA" || status === "N/A") return '<span class="nawi-badge nawi-badge-muted">N/A</span>';
+        if (status === "ERROR") return '<span class="nawi-badge nawi-badge-warn">Error</span>';
+        return '<span class="nawi-badge nawi-badge-muted">-</span>';
     }
 
     window.initDynamicFormset = function (prefix, tableBodyId, templateId, addBtnId, onChanged) {

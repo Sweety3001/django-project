@@ -15,9 +15,8 @@
 <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
         <span>Overall Test Session Summary</span>
-        <span class="badge {% if report.overall_verdict == 'PASS' %}bg-success{% elif report.overall_verdict == 'FAIL' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
-            {{ report.overall_verdict }}
-        </span>
+        {% load nawi_badges %}
+        {% verdict_badge report.overall_verdict %}
     </div>
     <div class="table-responsive">
         <table class="table table-hover mb-0">
@@ -34,11 +33,7 @@
                 {% for v in verdicts %}
                 <tr>
                     <td>{{ v.get_test_code_display }}</td>
-                    <td>
-                        <span class="badge {% if v.status == 'PASS' %}bg-success{% elif v.status == 'FAIL' %}bg-danger{% else %}bg-secondary{% endif %}">
-                            {{ v.status }}
-                        </span>
-                    </td>
+                    <td>{% verdict_badge v.status %}</td>
                     <td class="font-monospace">{{ v.max_observed_error|default:"-" }}</td>
                     <td class="font-monospace">{{ v.applicable_mpe|default:"-" }}</td>
                     <td class="small text-muted">{{ v.remarks|default:"-" }}</td>

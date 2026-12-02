@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load nawi_badges %}
 
 {% block title %}Test Reports | OIML R 76-2{% endblock %}
 
@@ -31,8 +32,8 @@
                     <td><a href="{% url 'reports:detail' r.pk %}">{{ r.report_no }}</a></td>
                     <td>{{ r.instrument }}</td>
                     <td>{{ r.applicant }}</td>
-                    <td><span class="badge bg-info text-dark">{{ r.get_status_display }}</span></td>
-                    <td>{{ r.get_overall_verdict_display }}</td>
+                    <td>{% status_badge r.status r.get_status_display %}</td>
+                    <td>{% verdict_badge r.overall_verdict r.get_overall_verdict_display %}</td>
                     <td>{{ r.tester.username }}</td>
                 </tr>
                 {% empty %}

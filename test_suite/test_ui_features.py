@@ -113,3 +113,40 @@ class TestBaseLayoutAndFeedbackMessages:
             follow=True,
         )
         assert any("returned for revision" in m.message.lower() for m in get_messages(rej_resp.wsgi_request))
+
+    def test_status_and_verdict_badges_render_text_and_classes(self, client, ui_env):
+        from apps.core.templatetags.nawi_badges import status_badge, verdict_badge
+
+        assert 'nawi-badge-muted">Draft<' in status_badge("DRAFT")
+        assert 'nawi-badge-warn">Changes requested<' in status_badge("CHANGES_REQUESTED")
+        assert 'nawi-badge-info">Submitted<' in status_badge("SUBMITTED")
+        assert 'nawi-badge-pass">Approved<' in status_badge("APPROVED")
+        assert 'nawi-badge-fail">Rejected<' in status_badge("REJECTED")
+
+        assert 'nawi-badge-pass">Pass<' in verdict_badge("PASS")
+        assert 'nawi-badge-fail">Fail<' in verdict_badge("FAIL")
+        assert 'nawi-badge-warn">Incomplete<' in verdict_badge("INCOMPLETE")
+        assert 'nawi-badge-muted">N/A<' in verdict_badge("NA")
+
+        report = report_models.TestReport.objects.create(
+            organization=ui_env["org"],
+            applicant=ui_env["applicant"],
+            instrument=ui_env["inst"],
+            tester=ui_env["tester"],
+            evaluation_mode=EvaluationMode.INITIAL,
+            report_no="NAWI/2026/BADGE-1",
+            test_start_date="2026-12-01",
+            status=report_models.TestReport.WorkflowStatus.CHANGES_REQUESTED,
+        )
+        client.force_login(ui_env["tester"])
+        for url in [
+            reverse("reports:list"),
+            reverse("reports:detail", args=[report.pk]),
+            reverse("tests:wizard_step7", args=[report.pk]),
+        ]:
+            resp = client.get(url)
+            assert resp.status_code == 200
+            html = resp.content.decode()
+            assert "nawi-badge-" in html
+            assert "Incomplete" in html
+
