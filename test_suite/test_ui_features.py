@@ -474,6 +474,36 @@ class TestBaseLayoutAndFeedbackMessages:
         assert "Unexpected Server Error" in rendered_500
         assert "NAWI R 76-2" in rendered_500
 
+    def test_flash_messages_render_as_dismissible_toasts(self, client, ui_env):
+        client.force_login(ui_env["tester"])
+
+        # Validation error renders sticky error toast (auto-dismiss disabled)
+        bad_resp = client.post(reverse("instruments:create"), {"make": ""})
+        assert bad_resp.status_code == 200
+        bad_html = bad_resp.content.decode()
+        assert 'data-nawi-toast="true"' in bad_html
+        assert 'data-nawi-toast-auto="false"' in bad_html
+        assert "Please fix the highlighted fields." in bad_html
+
+        # Success message renders auto-dismissing toast (~5s)
+        ok_resp = client.post(
+            reverse("reports:create"),
+            {
+                "organization": ui_env["org"].pk,
+                "applicant": ui_env["applicant"].pk,
+                "instrument": ui_env["inst"].pk,
+                "evaluation_mode": EvaluationMode.INITIAL,
+                "test_start_date": "2026-12-01",
+                "test_location": "Lab 1",
+            },
+            follow=True,
+        )
+        ok_html = ok_resp.content.decode()
+        assert 'data-nawi-toast="true"' in ok_html
+        assert 'data-nawi-toast-auto="true"' in ok_html
+        assert "Report created." in ok_html
+
+
 
 
 
