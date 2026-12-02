@@ -3,25 +3,47 @@
 {% block title %}Users & Roles | OIML R 76-2{% endblock %}
 
 {% block content %}
-<h1 class="h3 mb-3">Users & Roles</h1>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 m-0">Users &amp; Roles</h1>
+    <a href="{% url 'accounts:user_create' %}" class="btn btn-primary">Add User</a>
+</div>
 <div class="card">
     <div class="table-responsive">
-        <table class="table table-striped mb-0">
+        <table class="table table-striped align-middle mb-0">
             <thead>
                 <tr>
                     <th>Username</th>
+                    <th>Name</th>
+                    <th>Email</th>
                     <th>Organization</th>
                     <th>Profile Role</th>
+                    <th>Designation</th>
                     <th>Django Groups</th>
+                    <th>Status</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for u in users %}
                 <tr>
-                    <td>{{ u.username }}</td>
+                    <td class="fw-semibold">{{ u.username }}</td>
+                    <td>{{ u.get_full_name|default:"-" }}</td>
+                    <td>{{ u.email|default:"-" }}</td>
                     <td>{{ u.profile.organization|default:"-" }}</td>
                     <td>{{ u.profile.get_role_display|default:"-" }}</td>
+                    <td>{{ u.profile.designation|default:"-" }}</td>
                     <td>{% for g in u.groups.all %}<span class="badge bg-secondary">{{ g.name }}</span> {% empty %}-{% endfor %}</td>
+                    <td>
+                        {% if u.is_active %}
+                        <span class="badge bg-success">Active</span>
+                        {% else %}
+                        <span class="badge bg-danger">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-nowrap">
+                        <a href="{% url 'accounts:user_edit' u.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                        <a href="{% url 'accounts:user_password_reset' u.pk %}" class="btn btn-sm btn-outline-warning">Reset Password</a>
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>
