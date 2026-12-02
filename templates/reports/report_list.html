@@ -3,44 +3,200 @@
 
 {% block title %}Test Reports | OIML R 76-2{% endblock %}
 
-{% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h3 m-0">NAWI Test Reports</h1>
-    {% if perms.reports.add_testreport %}
-    <div class="d-flex gap-2">
-        <a href="{% url 'tests:wizard_start' %}" class="btn btn-primary">New Test Session (Wizard)</a>
-        <a href="{% url 'reports:create' %}" class="btn btn-outline-secondary">Quick Header Only</a>
-    </div>
-    {% endif %}
+{% block page_actions %}
+{% if perms.reports.add_testreport %}
+<div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'tests:wizard_start' %}" class="btn btn-primary">New Test Session (Wizard)</a>
+    <a href="{% url 'reports:create' %}" class="btn btn-outline-secondary">Header only (advanced)</a>
 </div>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="row g-2 mb-3" aria-label="Report summary counts">
+    <div class="col-6 col-md-3">
+        <a href="?status=DRAFT" class="text-decoration-none d-block stat-tile">
+            <div class="stat-label">Draft</div>
+            <div class="stat-value text-secondary">{{ summary_counts.draft }}</div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="?status=SUBMITTED" class="text-decoration-none d-block stat-tile">
+            <div class="stat-label">Submitted</div>
+            <div class="stat-value text-primary">{{ summary_counts.submitted }}</div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="?status=APPROVED" class="text-decoration-none d-block stat-tile">
+            <div class="stat-label">Approved</div>
+            <div class="stat-value text-success">{{ summary_counts.approved }}</div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="?verdict=FAIL" class="text-decoration-none d-block stat-tile">
+            <div class="stat-label">Failed</div>
+            <div class="stat-value text-danger">{{ summary_counts.failed }}</div>
+        </a>
+    </div>
+</div>
+
+<form method="get" class="card p-3 mb-3">
+    <input type="hidden" name="sort" value="{{ current_sort }}">
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-lg-4">
+            <label for="id_report_search" class="form-label small text-muted mb-1">Search</label>
+            <input type="search" id="id_report_search" name="q" value="{{ current_q }}"
+                   class="form-control form-control-sm"
+                   placeholder="Report no, serial no, or applicant">
+        </div>
+        <div class="col-6 col-sm-4 col-lg-2">
+            <label for="id_filter_status" class="form-label small text-muted mb-1">Status</label>
+            <select id="id_filter_status" name="status" class="form-select form-select-sm">
+                <option value="">All statuses</option>
+                {% for val, label in status_choices %}
+                <option value="{{ val }}" {% if current_status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-sm-4 col-lg-2">
+            <label for="id_filter_verdict" class="form-label small text-muted mb-1">Verdict</label>
+            <select id="id_filter_verdict" name="verdict" class="form-select form-select-sm">
+                <option value="">All verdicts</option>
+                {% for val, label in verdict_choices %}
+                <option value="{{ val }}" {% if current_verdict == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-sm-4 col-lg-2">
+            <label for="id_filter_mode" class="form-label small text-muted mb-1">Evaluation Mode</label>
+            <select id="id_filter_mode" name="evaluation_mode" class="form-select form-select-sm">
+                <option value="">All modes</option>
+                {% for val, label in mode_choices %}
+                <option value="{{ val }}" {% if current_mode == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-lg-2 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary flex-fill">Apply</button>
+            {% if has_active_filters %}
+            <a href="{% url 'reports:list' %}" class="btn btn-sm btn-outline-secondary">Clear</a>
+            {% endif %}
+        </div>
+    </div>
+</form>
+
+{% if reports %}
 <div class="card">
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th>Report No</th>
-                    <th>Instrument</th>
-                    <th>Applicant</th>
-                    <th>Status</th>
-                    <th>Verdict</th>
-                    <th>Tester</th>
+                    <th scope="col">
+                        <a class="text-decoration-none text-reset" href="?{% if sort_querystring %}{{ sort_querystring }}&amp;{% endif %}sort={% if current_sort == 'report_no' %}-report_no{% else %}report_no{% endif %}">
+                            Report No.{% if current_sort == 'report_no' %} ▲{% elif current_sort == '-report_no' %} ▼{% endif %}
+                        </a>
+                    </th>
+                    <th scope="col">
+                        <a class="text-decoration-none text-reset" href="?{% if sort_querystring %}{{ sort_querystring }}&amp;{% endif %}sort={% if current_sort == '-test_start_date' %}test_start_date{% else %}-test_start_date{% endif %}">
+                            Test Date{% if current_sort == 'test_start_date' %} ▲{% elif current_sort == '-test_start_date' %} ▼{% endif %}
+                        </a>
+                    </th>
+                    <th scope="col">Instrument</th>
+                    <th scope="col">
+                        <a class="text-decoration-none text-reset" href="?{% if sort_querystring %}{{ sort_querystring }}&amp;{% endif %}sort={% if current_sort == 'applicant' %}-applicant{% else %}applicant{% endif %}">
+                            Applicant{% if current_sort == 'applicant' %} ▲{% elif current_sort == '-applicant' %} ▼{% endif %}
+                        </a>
+                    </th>
+                    <th scope="col">Mode</th>
+                    <th scope="col">
+                        <a class="text-decoration-none text-reset" href="?{% if sort_querystring %}{{ sort_querystring }}&amp;{% endif %}sort={% if current_sort == 'tester' %}-tester{% else %}tester{% endif %}">
+                            Tester{% if current_sort == 'tester' %} ▲{% elif current_sort == '-tester' %} ▼{% endif %}
+                        </a>
+                    </th>
+                    <th scope="col">
+                        <a class="text-decoration-none text-reset" href="?{% if sort_querystring %}{{ sort_querystring }}&amp;{% endif %}sort={% if current_sort == 'status' %}-status{% else %}status{% endif %}">
+                            Status{% if current_sort == 'status' %} ▲{% elif current_sort == '-status' %} ▼{% endif %}
+                        </a>
+                    </th>
+                    <th scope="col">
+                        <a class="text-decoration-none text-reset" href="?{% if sort_querystring %}{{ sort_querystring }}&amp;{% endif %}sort={% if current_sort == 'overall_verdict' %}-overall_verdict{% else %}overall_verdict{% endif %}">
+                            Verdict{% if current_sort == 'overall_verdict' %} ▲{% elif current_sort == '-overall_verdict' %} ▼{% endif %}
+                        </a>
+                    </th>
+                    <th scope="col" class="text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for r in reports %}
                 <tr>
-                    <td><a href="{% url 'reports:detail' r.pk %}">{{ r.report_no }}</a></td>
-                    <td>{{ r.instrument }}</td>
-                    <td>{{ r.applicant }}</td>
+                    <td class="fw-semibold font-monospace text-nowrap">
+                        <a href="{% url 'reports:detail' r.pk %}" class="text-decoration-none">{{ r.report_no }}</a>
+                    </td>
+                    <td class="text-nowrap small">{{ r.test_start_date }}</td>
+                    <td>
+                        <div class="fw-medium">{{ r.instrument.make }} {{ r.instrument.model_name }}</div>
+                        <div class="small text-muted font-monospace">S/N {{ r.instrument.serial_no }}</div>
+                    </td>
+                    <td>{{ r.applicant.name }}</td>
+                    <td class="small">{{ r.get_evaluation_mode_display }}</td>
+                    <td class="small">{{ r.tester.get_full_name|default:r.tester.username }}</td>
                     <td>{% status_badge r.status r.get_status_display %}</td>
                     <td>{% verdict_badge r.overall_verdict r.get_overall_verdict_display %}</td>
-                    <td>{{ r.tester.username }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{% url 'reports:detail' r.pk %}" class="btn btn-sm btn-outline-primary">View</a>
+                        {% if r.final_pdf %}
+                        <a href="{% url 'reports:download_pdf' r.pk %}" class="btn btn-sm btn-outline-dark">PDF</a>
+                        {% endif %}
+                    </td>
                 </tr>
-                {% empty %}
-                <tr><td colspan="6" class="text-center text-muted py-4">No test reports found.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
+
+{% if is_paginated %}
+<nav aria-label="Reports pagination" class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="small text-muted">
+        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} reports)
+    </div>
+    <ul class="pagination pagination-sm mb-0">
+        {% if page_obj.has_previous %}
+        <li class="page-item">
+            <a class="page-link" href="?{% if page_querystring %}{{ page_querystring }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>
+        </li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link">Previous</span></li>
+        {% endif %}
+        <li class="page-item active"><span class="page-link">{{ page_obj.number }}</span></li>
+        {% if page_obj.has_next %}
+        <li class="page-item">
+            <a class="page-link" href="?{% if page_querystring %}{{ page_querystring }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Next</a>
+        </li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link">Next</span></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+
+{% else %}
+<div class="card p-4 text-center">
+    {% if has_active_filters %}
+    <h2 class="h5 mb-2">No matching reports found</h2>
+    <p class="text-muted mb-3">Try adjusting your search query or clearing the status, verdict, or evaluation mode filters.</p>
+    <div>
+        <a href="{% url 'reports:list' %}" class="btn btn-outline-primary">Reset filters</a>
+    </div>
+    {% else %}
+    <h2 class="h5 mb-2">No test reports yet</h2>
+    <p class="text-muted mb-3">Start a new OIML R 76-2 test session to record measurements and generate calibration reports.</p>
+    {% if perms.reports.add_testreport %}
+    <div>
+        <a href="{% url 'tests:wizard_start' %}" class="btn btn-primary">Create your first report</a>
+    </div>
+    {% endif %}
+    {% endif %}
+</div>
+{% endif %}
 {% endblock %}

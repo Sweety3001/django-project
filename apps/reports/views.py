@@ -50,9 +50,87 @@ class ReportListView(RolePermissionMixin, ListView):
     template_name = "reports/report_list.html"
     context_object_name = "reports"
     permission_required = ("reports.view_testreport",)
+    paginate_by = 20
+
+    _ALLOWED_SORTS = {
+        "report_no": "report_no",
+        "-report_no": "-report_no",
+        "test_start_date": "test_start_date",
+        "-test_start_date": "-test_start_date",
+        "applicant": "applicant__name",
+        "-applicant": "-applicant__name",
+        "tester": "tester__username",
+        "-tester": "-tester__username",
+        "status": "status",
+        "-status": "-status",
+        "overall_verdict": "overall_verdict",
+        "-overall_verdict": "-overall_verdict",
+    }
 
     def get_queryset(self):
-        return TestReport.objects.select_related("instrument", "applicant", "tester", "reviewer")
+        from django.db.models import Q
+        from apps.core.models import EvaluationMode, VerdictStatus
+
+        qs = TestReport.objects.select_related("instrument", "applicant", "tester", "reviewer")
+        q = (self.request.GET.get("q") or "").strip()
+        if q:
+            qs = qs.filter(
+                Q(report_no__icontains=q)
+                | Q(instrument__serial_no__icontains=q)
+                | Q(applicant__name__icontains=q)
+            )
+        status = (self.request.GET.get("status") or "").strip()
+        if status in TestReport.WorkflowStatus.values:
+            qs = qs.filter(status=status)
+        verdict = (self.request.GET.get("verdict") or "").strip()
+        if verdict in VerdictStatus.values:
+            qs = qs.filter(overall_verdict=verdict)
+        mode = (self.request.GET.get("evaluation_mode") or "").strip()
+        if mode in EvaluationMode.values:
+            qs = qs.filter(evaluation_mode=mode)
+
+        sort_key = (self.request.GET.get("sort") or "-test_start_date").strip()
+        order_field = self._ALLOWED_SORTS.get(sort_key, "-test_start_date")
+        return qs.order_by(order_field, "-id")
+
+    def get_context_data(self, **kwargs):
+        from django.db.models import Count, Q
+        from apps.core.models import EvaluationMode, VerdictStatus
+
+        ctx = super().get_context_data(**kwargs)
+        counts = TestReport.objects.aggregate(
+            total=Count("id"),
+            draft=Count("id", filter=Q(status=TestReport.WorkflowStatus.DRAFT)),
+            submitted=Count("id", filter=Q(status=TestReport.WorkflowStatus.SUBMITTED)),
+            approved=Count("id", filter=Q(status=TestReport.WorkflowStatus.APPROVED)),
+            failed=Count("id", filter=Q(overall_verdict=VerdictStatus.FAIL)),
+        )
+        q_params = self.request.GET.copy()
+        q_params.pop("page", None)
+        sort_params = q_params.copy()
+        sort_params.pop("sort", None)
+
+        current_sort = (self.request.GET.get("sort") or "-test_start_date").strip()
+        if current_sort not in self._ALLOWED_SORTS:
+            current_sort = "-test_start_date"
+
+        ctx["page_title"] = "Test Reports"
+        ctx["page_subtitle"] = "OIML R 76-2 Non-Automatic Weighing Instrument Reports"
+        ctx["summary_counts"] = counts
+        ctx["status_choices"] = TestReport.WorkflowStatus.choices
+        ctx["verdict_choices"] = VerdictStatus.choices
+        ctx["mode_choices"] = EvaluationMode.choices
+        ctx["current_q"] = (self.request.GET.get("q") or "").strip()
+        ctx["current_status"] = (self.request.GET.get("status") or "").strip()
+        ctx["current_verdict"] = (self.request.GET.get("verdict") or "").strip()
+        ctx["current_mode"] = (self.request.GET.get("evaluation_mode") or "").strip()
+        ctx["current_sort"] = current_sort
+        ctx["has_active_filters"] = any(
+            [ctx["current_q"], ctx["current_status"], ctx["current_verdict"], ctx["current_mode"]]
+        )
+        ctx["page_querystring"] = q_params.urlencode()
+        ctx["sort_querystring"] = sort_params.urlencode()
+        return ctx
 
 
 class ReportDetailView(RolePermissionMixin, DetailView):

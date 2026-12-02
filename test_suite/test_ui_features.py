@@ -150,3 +150,75 @@ class TestBaseLayoutAndFeedbackMessages:
             assert "nawi-badge-" in html
             assert "Incomplete" in html
 
+    def test_report_list_search_filter_sort_pagination_summary_and_empty_state(self, client, ui_env):
+        client.force_login(ui_env["tester"])
+
+        # Empty state when zero reports exist
+        empty_resp = client.get(reverse("reports:list"))
+        assert empty_resp.status_code == 200
+        empty_html = empty_resp.content.decode()
+        assert "Create your first report" in empty_html
+        assert "Header only (advanced)" in empty_html
+
+        # Create 22 reports across statuses, verdicts, and evaluation modes
+        r_fail = report_models.TestReport.objects.create(
+            organization=ui_env["org"],
+            applicant=ui_env["applicant"],
+            instrument=ui_env["inst"],
+            tester=ui_env["tester"],
+            evaluation_mode=EvaluationMode.IN_SERVICE,
+            report_no="NAWI/2026/FIND-ME",
+            test_start_date="2026-11-15",
+            status=report_models.TestReport.WorkflowStatus.SUBMITTED,
+            overall_verdict=VerdictStatus.FAIL,
+        )
+        r_app = report_models.TestReport.objects.create(
+            organization=ui_env["org"],
+            applicant=ui_env["applicant"],
+            instrument=ui_env["inst"],
+            tester=ui_env["tester"],
+            evaluation_mode=EvaluationMode.INITIAL,
+            report_no="NAWI/2026/APP-01",
+            test_start_date="2026-11-16",
+            status=report_models.TestReport.WorkflowStatus.SUBMITTED,
+        )
+        r_app.verdicts.filter(is_applicable=True).update(status=VerdictStatus.PASS)
+        r_app.overall_verdict = VerdictStatus.PASS
+        r_app.status = report_models.TestReport.WorkflowStatus.APPROVED
+        r_app.save()
+        for idx in range(20):
+            report_models.TestReport.objects.create(
+                organization=ui_env["org"],
+                applicant=ui_env["applicant"],
+                instrument=ui_env["inst"],
+                tester=ui_env["tester"],
+                evaluation_mode=EvaluationMode.INITIAL,
+                report_no=f"NAWI/2026/BULK-{idx:02d}",
+                test_start_date="2026-11-10",
+                status=report_models.TestReport.WorkflowStatus.DRAFT,
+            )
+
+        # Page 1 has 20 rows, summary counts reflect all 22
+        page1 = client.get(reverse("reports:list"))
+        assert page1.status_code == 200
+        assert len(page1.context["reports"]) == 20
+        assert page1.context["summary_counts"]["draft"] == 20
+        assert page1.context["summary_counts"]["submitted"] == 1
+        assert page1.context["summary_counts"]["approved"] == 1
+        assert page1.context["summary_counts"]["failed"] == 1
+
+        page2 = client.get(reverse("reports:list"), {"page": 2})
+        assert len(page2.context["reports"]) == 2
+
+        # Search + filters + sort
+        search_resp = client.get(
+            reverse("reports:list"),
+            {"q": "FIND-ME", "status": "SUBMITTED", "verdict": "FAIL", "evaluation_mode": "IN_SERVICE", "sort": "report_no"},
+        )
+        assert list(search_resp.context["reports"]) == [r_fail]
+
+        # Serial no search also matches
+        serial_resp = client.get(reverse("reports:list"), {"q": ui_env["inst"].serial_no})
+        assert serial_resp.context["paginator"].count == 22
+
+
