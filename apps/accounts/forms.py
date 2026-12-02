@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from crispy_forms.helper import FormHelper
+from crispy_forms.layout import Column, Fieldset, Layout, Row
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import SetPasswordForm
@@ -18,6 +20,32 @@ class OrganizationForm(forms.ModelForm):
         model = Organization
         fields = ["name", "code", "accreditation_no", "address", "country", "logo", "is_active"]
         widgets = {"address": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.layout = Layout(
+            Fieldset(
+                "Laboratory Identity",
+                Row(
+                    Column("name", css_class="col-md-6"),
+                    Column("code", css_class="col-md-3"),
+                    Column("accreditation_no", css_class="col-md-3"),
+                ),
+                css_class="nawi-fieldset",
+            ),
+            Fieldset(
+                "Address & Branding",
+                Row(
+                    Column("country", css_class="col-md-4"),
+                    Column("logo", css_class="col-md-4"),
+                    Column("is_active", css_class="col-md-4 d-flex align-items-end"),
+                ),
+                "address",
+                css_class="nawi-fieldset",
+            ),
+        )
 
 
 class UserCreateForm(forms.ModelForm):
@@ -43,6 +71,42 @@ class UserCreateForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ["username", "first_name", "last_name", "email"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.layout = Layout(
+            Fieldset(
+                "Account Identity",
+                Row(
+                    Column("username", css_class="col-md-6"),
+                    Column("email", css_class="col-md-6"),
+                ),
+                Row(
+                    Column("first_name", css_class="col-md-6"),
+                    Column("last_name", css_class="col-md-6"),
+                ),
+                css_class="nawi-fieldset",
+            ),
+            Fieldset(
+                "Laboratory Role & Profile",
+                Row(
+                    Column("role", css_class="col-md-4"),
+                    Column("organization", css_class="col-md-4"),
+                    Column("designation", css_class="col-md-4"),
+                ),
+                css_class="nawi-fieldset",
+            ),
+            Fieldset(
+                "Initial Credentials",
+                Row(
+                    Column("password1", css_class="col-md-6"),
+                    Column("password2", css_class="col-md-6"),
+                ),
+                css_class="nawi-fieldset",
+            ),
+        )
 
     def clean(self):
         cleaned = super().clean()
@@ -87,6 +151,29 @@ class UserUpdateForm(forms.ModelForm):
             self.fields["role"].initial = profile.role
             self.fields["organization"].initial = profile.organization_id
             self.fields["designation"].initial = profile.designation
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.layout = Layout(
+            Fieldset(
+                "User Profile",
+                Row(
+                    Column("first_name", css_class="col-md-4"),
+                    Column("last_name", css_class="col-md-4"),
+                    Column("email", css_class="col-md-4"),
+                ),
+                css_class="nawi-fieldset",
+            ),
+            Fieldset(
+                "Role, Laboratory & Status",
+                Row(
+                    Column("role", css_class="col-md-4"),
+                    Column("organization", css_class="col-md-4"),
+                    Column("designation", css_class="col-md-4"),
+                ),
+                "is_active",
+                css_class="nawi-fieldset",
+            ),
+        )
 
     def clean(self):
         cleaned = super().clean()

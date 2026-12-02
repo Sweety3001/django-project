@@ -14,7 +14,7 @@
 <div class="card p-4">
     <form method="post">
         {% csrf_token %}
-        {{ form|crispy }}
+        {% crispy form %}
         <div class="mt-3 d-flex gap-2">
             <button type="submit" class="btn btn-primary">{% if is_create %}Create User{% else %}Save Changes{% endif %}</button>
             <a href="{% url 'accounts:user_list' %}" class="btn btn-outline-secondary">Cancel</a>

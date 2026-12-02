@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from crispy_forms.bootstrap import AppendedText
+from crispy_forms.helper import FormHelper
+from crispy_forms.layout import Column, Fieldset, Layout, Row
 from django import forms
 from django.forms import inlineformset_factory
 
@@ -15,6 +18,31 @@ class ApplicantForm(forms.ModelForm):
         widgets = {
             "address": forms.Textarea(attrs={"rows": 3}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.layout = Layout(
+            Fieldset(
+                "Organization & Role",
+                Row(
+                    Column("name", css_class="col-md-8"),
+                    Column("role", css_class="col-md-4"),
+                ),
+                css_class="nawi-fieldset",
+            ),
+            Fieldset(
+                "Contact Details",
+                Row(
+                    Column("contact_person", css_class="col-md-4"),
+                    Column("email", css_class="col-md-4"),
+                    Column("phone", css_class="col-md-4"),
+                ),
+                "address",
+                css_class="nawi-fieldset",
+            ),
+        )
 
 
 class InstrumentForm(forms.ModelForm):
@@ -49,10 +77,75 @@ class InstrumentForm(forms.ModelForm):
             "declared_warmup_min",
         ]
         help_texts = {
-            "n": "Leave blank to auto-calculate n = Max / e, or enter manually to cross-check.",
-            "d": "Actual scale interval (must equal e unless an auxiliary device is fitted for Class I/II).",
-            "e": "Verification scale interval in the form 1*10^k, 2*10^k, or 5*10^k.",
+            "accuracy_class": "OIML R 76-1 Class I (Special), II (High), III (Medium), or IIII (Ordinary) determining n and Table 6 MPE.",
+            "n": "n = Max / e, calculated automatically if left blank.",
+            "d": "Actual scale interval (must equal e unless a Class I/II auxiliary indicating device is fitted).",
+            "e": "Verification scale interval in the form 1×10^k, 2×10^k, or 5×10^k.",
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        unit_label = (self.data.get("unit") if self.is_bound else None) or getattr(self.instance, "unit", None) or "g"
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.layout = Layout(
+            Fieldset(
+                "Identification & Classification",
+                Row(
+                    Column("make", css_class="col-md-4"),
+                    Column("model_name", css_class="col-md-4"),
+                    Column("serial_no", css_class="col-md-4"),
+                ),
+                Row(
+                    Column("type_approval_no", css_class="col-md-4"),
+                    Column("accuracy_class", css_class="col-md-3"),
+                    Column("indication_type", css_class="col-md-3"),
+                    Column("range_mode", css_class="col-md-2"),
+                ),
+                css_class="nawi-fieldset",
+            ),
+            Fieldset(
+                "Metrological Parameters (OIML R 76-1 Table 3)",
+                Row(
+                    Column("unit", css_class="col-md-2"),
+                    Column(AppendedText("max_capacity", unit_label), css_class="col-md-3"),
+                    Column(AppendedText("min_capacity", unit_label), css_class="col-md-3"),
+                    Column(AppendedText("d", unit_label), css_class="col-md-2"),
+                    Column(AppendedText("e", unit_label), css_class="col-md-2"),
+                ),
+                Row(
+                    Column("n", css_class="col-md-4"),
+                ),
+                css_class="nawi-fieldset",
+            ),
+            Fieldset(
+                "Tare Capacities & Device Options",
+                Row(
+                    Column(AppendedText("max_subtractive_tare", unit_label), css_class="col-md-6"),
+                    Column(AppendedText("max_additive_tare", unit_label), css_class="col-md-6"),
+                ),
+                Row(
+                    Column("has_auxiliary_device", css_class="col-md-4"),
+                    Column("is_grading_instrument", css_class="col-md-4"),
+                    Column("is_mechanical_digital", css_class="col-md-4"),
+                ),
+                css_class="nawi-fieldset",
+            ),
+            Fieldset(
+                "Operating Environment & Supply",
+                Row(
+                    Column("temp_min_c", css_class="col-md-3"),
+                    Column("temp_max_c", css_class="col-md-3"),
+                    Column("power_type", css_class="col-md-3"),
+                    Column("nominal_voltage_v", css_class="col-md-3"),
+                ),
+                Row(
+                    Column("support_points_count", css_class="col-md-3"),
+                    Column("declared_warmup_min", css_class="col-md-3"),
+                ),
+                css_class="nawi-fieldset",
+            ),
+        )
 
 
 InstrumentRangeFormSet = inlineformset_factory(

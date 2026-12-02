@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from crispy_forms.helper import FormHelper
+from crispy_forms.layout import Column, Fieldset, Layout, Row
 from django import forms
 
 from apps.standards.models import ReferenceStandard
@@ -23,6 +25,39 @@ class ReferenceStandardForm(forms.ModelForm):
             "is_active",
         ]
         widgets = {
-            "calibration_date": forms.DateInput(attrs={"type": "date"}),
-            "expiry_date": forms.DateInput(attrs={"type": "date"}),
+            "calibration_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "expiry_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.layout = Layout(
+            Fieldset(
+                "Weight Set Identification",
+                Row(
+                    Column("organization", css_class="col-md-6"),
+                    Column("identifier", css_class="col-md-6"),
+                ),
+                Row(
+                    Column("description", css_class="col-md-6"),
+                    Column("weight_class", css_class="col-md-3"),
+                    Column("nominal_range_desc", css_class="col-md-3"),
+                ),
+                css_class="nawi-fieldset",
+            ),
+            Fieldset(
+                "Traceable Calibration Certificate",
+                Row(
+                    Column("certificate_no", css_class="col-md-6"),
+                    Column("calibrated_by", css_class="col-md-6"),
+                ),
+                Row(
+                    Column("calibration_date", css_class="col-md-4"),
+                    Column("expiry_date", css_class="col-md-4"),
+                    Column("is_active", css_class="col-md-4 d-flex align-items-end"),
+                ),
+                css_class="nawi-fieldset",
+            ),
+        )

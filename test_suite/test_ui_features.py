@@ -39,9 +39,11 @@ def ui_env(db):
     )
     tester = User.objects.create_user(username="ui_tester", first_name="Usha", last_name="T", password="pw")
     reviewer = User.objects.create_user(username="ui_reviewer", password="pw")
+    admin = User.objects.create_user(username="ui_admin", password="pw")
     assign_user_role(tester, UserProfile.Role.TESTER, organization=org)
     assign_user_role(reviewer, UserProfile.Role.REVIEWER, organization=org)
-    return {"org": org, "applicant": applicant, "inst": inst, "tester": tester, "reviewer": reviewer}
+    assign_user_role(admin, UserProfile.Role.ADMIN, organization=org)
+    return {"org": org, "applicant": applicant, "inst": inst, "tester": tester, "reviewer": reviewer, "admin": admin}
 
 
 @pytest.mark.django_db
@@ -283,6 +285,34 @@ class TestBaseLayoutAndFeedbackMessages:
         assert "Approve &amp; Generate PDF" not in tester_html
         assert "Confirm Return for Revision" not in tester_html
         assert "Open Test Wizard" not in tester_html
+
+    def test_forms_render_fieldsets_unit_addons_help_text_and_live_preview(self, client, ui_env):
+        client.force_login(ui_env["tester"])
+
+        inst_html = client.get(reverse("instruments:create")).content.decode()
+        assert 'class="nawi-fieldset"' in inst_html
+        assert "input-group-text" in inst_html
+        assert "n = Max / e, calculated automatically" in inst_html
+        assert "Calculated Values (Read-only Preview)" in inst_html
+        assert 'id="calc-n"' in inst_html
+        assert "/static/js/app.js" in inst_html
+
+        client.force_login(ui_env["admin"])
+        std_html = client.get(reverse("standards:create")).content.decode()
+        assert 'class="nawi-fieldset"' in std_html
+        assert 'type="date"' in std_html
+
+        client.force_login(ui_env["tester"])
+
+        rep_html = client.get(reverse("reports:create")).content.decode()
+        assert 'class="nawi-fieldset"' in rep_html
+        assert 'type="date"' in rep_html
+
+        # Inline error highlight rendered on invalid submission
+        bad_rep = client.post(reverse("reports:create"), {"test_location": "Lab"})
+        assert bad_rep.status_code == 200
+        assert "is-invalid" in bad_rep.content.decode()
+
 
 
 

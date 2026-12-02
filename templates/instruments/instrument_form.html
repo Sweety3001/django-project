@@ -25,7 +25,28 @@
     {% endif %}
 
     <div class="card p-4 mb-4">
-        {{ form|crispy }}
+        {% crispy form %}
+        <div class="border rounded p-3 bg-light mt-2" id="instrument-calc-box" aria-live="polite">
+            <div class="small text-uppercase text-muted fw-semibold mb-2">Calculated Values (Read-only Preview)</div>
+            <div class="row g-2 small">
+                <div class="col-6 col-md-3">
+                    <div class="text-muted">Verification Intervals (n)</div>
+                    <div class="fw-semibold font-monospace" id="calc-n">-</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="text-muted">MPE @ Min (Initial)</div>
+                    <div class="fw-semibold font-monospace" id="calc-mpe-min">-</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="text-muted">MPE @ Max (Initial)</div>
+                    <div class="fw-semibold font-monospace" id="calc-mpe-max">-</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="text-muted">Class Table 3 Status</div>
+                    <div class="fw-semibold" id="calc-class-note">Enter Max &amp; e</div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="card mb-4">
@@ -72,4 +93,93 @@
         <a href="{% url 'instruments:list' %}" class="btn btn-outline-secondary">Cancel</a>
     </div>
 </form>
+
+<script>
+(function () {
+    const TABLE_6 = {
+        "I":    [[50000, 0.5], [200000, 1.0], [Infinity, 1.5]],
+        "II":   [[5000, 0.5],  [20000, 1.0],  [100000, 1.5]],
+        "III":  [[500, 0.5],   [2000, 1.0],   [10000, 1.5]],
+        "IIII": [[50, 0.5],    [200, 1.0],    [1000, 1.5]]
+    };
+    const N_LIMITS = {
+        "I": [50000, Infinity],
+        "II": [100, 100000],
+        "III": [100, 10000],
+        "IIII": [100, 1000]
+    };
+    const unitEl = document.getElementById("id_unit");
+    const classEl = document.getElementById("id_accuracy_class");
+    const maxEl = document.getElementById("id_max_capacity");
+    const minEl = document.getElementById("id_min_capacity");
+    const eEl = document.getElementById("id_e");
+    const nOut = document.getElementById("calc-n");
+    const mpeMinOut = document.getElementById("calc-mpe-min");
+    const mpeMaxOut = document.getElementById("calc-mpe-max");
+    const noteOut = document.getElementById("calc-class-note");
+
+    function calcMpe(load, e, cls) {
+        const bands = TABLE_6[cls];
+        if (!bands || !(e > 0) || !(load >= 0)) return null;
+        const m = load / e;
+        for (const [hi, factor] of bands) {
+            if (m <= hi + 1e-12) return factor * e;
+        }
+        return null;
+    }
+
+    function fmtNum(val) {
+        if (val === null || Number.isNaN(val)) return "-";
+        return Number(val.toPrecision(8)).toString();
+    }
+
+    function updateUnitAddons() {
+        const u = unitEl ? unitEl.value : "g";
+        ["max_capacity", "min_capacity", "d", "e", "max_subtractive_tare", "max_additive_tare"].forEach(function (fname) {
+            const addon = document.querySelector(`#div_id_${fname} .input-group-text`);
+            if (addon) addon.textContent = u;
+        });
+    }
+
+    function updateCalculated() {
+        updateUnitAddons();
+        const u = unitEl ? unitEl.value : "";
+        const cls = classEl ? classEl.value : "III";
+        const maxVal = parseFloat(maxEl?.value);
+        const minVal = parseFloat(minEl?.value);
+        const eVal = parseFloat(eEl?.value);
+
+        if (maxVal > 0 && eVal > 0) {
+            const nCalc = maxVal / eVal;
+            nOut.textContent = Number.isInteger(nCalc) ? String(nCalc) : fmtNum(nCalc);
+            const mMax = calcMpe(maxVal, eVal, cls);
+            mpeMaxOut.textContent = mMax !== null ? `± ${fmtNum(mMax)} ${u}` : "Out of range";
+            const mMin = !Number.isNaN(minVal) && minVal >= 0 ? calcMpe(minVal, eVal, cls) : null;
+            mpeMinOut.textContent = mMin !== null ? `± ${fmtNum(mMin)} ${u}` : "-";
+            const lim = N_LIMITS[cls];
+            if (lim) {
+                const ok = nCalc >= lim[0] && nCalc <= lim[1];
+                noteOut.textContent = ok
+                    ? `Within Class ${cls} n range`
+                    : `Class ${cls} expects n in [${lim[0]}, ${lim[1] === Infinity ? "∞" : lim[1]}]`;
+                noteOut.className = ok ? "fw-semibold text-success" : "fw-semibold text-danger";
+            }
+        } else {
+            nOut.textContent = "-";
+            mpeMinOut.textContent = "-";
+            mpeMaxOut.textContent = "-";
+            noteOut.textContent = "Enter Max & e";
+            noteOut.className = "fw-semibold text-muted";
+        }
+    }
+
+    [unitEl, classEl, maxEl, minEl, eEl].forEach(function (el) {
+        if (el) {
+            el.addEventListener("input", updateCalculated);
+            el.addEventListener("change", updateCalculated);
+        }
+    });
+    updateCalculated();
+})();
+</script>
 {% endblock %}
