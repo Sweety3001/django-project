@@ -3,133 +3,182 @@
 
 {% block title %}{{ report.report_no }} | OIML R 76-2{% endblock %}
 
-{% block content %}
+{% block page_header %}
 <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
     <div>
-        <h1 class="h3 mb-1">{{ report.report_no }} (Rev {{ report.revision }})</h1>
+        <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+            <h1 class="h3 mb-0">{{ report.report_no }} (Rev {{ report.revision }})</h1>
+            {% status_badge report.status report.get_status_display %}
+            {% verdict_badge report.overall_verdict %}
+        </div>
         <p class="text-muted mb-0">{{ report.instrument }} — {{ report.applicant }}</p>
     </div>
-    <div class="d-flex gap-2 flex-wrap no-print">
-        <button type="button" onclick="window.print()" class="btn btn-outline-secondary">Print</button>
-        {% if perms.reports.view_testreport and report.final_pdf %}
-        <a href="{% url 'reports:download_pdf' report.pk %}" class="btn btn-dark">Download PDF</a>
-        {% endif %}
-        <a href="{% url 'reports:history' report.pk %}" class="btn btn-outline-secondary">Change History</a>
-        {% if perms.reports.change_testreport and can_edit_report %}
-            {% if report.status == 'DRAFT' or report.status == 'CHANGES_REQUESTED' %}
-            <a href="{% url 'tests:wizard_step2' report.pk %}" class="btn btn-primary">Open Test Wizard</a>
-            <a href="{% url 'reports:edit' report.pk %}" class="btn btn-outline-primary">Edit</a>
-            {% endif %}
-        {% endif %}
-        {% if perms.reports.submit_testreport and can_edit_report %}
-            {% if report.status == 'DRAFT' or report.status == 'CHANGES_REQUESTED' %}
-            <form method="post" action="{% url 'reports:submit' report.pk %}">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-warning">Submit for Review</button>
-            </form>
-            {% endif %}
-        {% endif %}
-        {% if perms.reports.approve_testreport and report.status == 'SUBMITTED' and report.tester_id != user.pk %}
-        <form method="post" action="{% url 'reports:approve' report.pk %}">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-success">Approve &amp; Generate PDF</button>
-        </form>
-        {% endif %}
+    <div class="small text-muted text-md-end">
+        <div>{{ report.organization.name }}</div>
+        <div>Test Date: {{ report.test_start_date }}{% if report.test_end_date %} to {{ report.test_end_date }}{% endif %}</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<style>
+@media print {
+    @page { size: A4 portrait; margin: 12mm; }
+    .navbar, footer, .sticky-action-bar, .no-print { display: none !important; }
+    .collapse { display: block !important; height: auto !important; visibility: visible !important; }
+    .card { break-inside: avoid; box-shadow: none !important; }
+}
+</style>
+
+<!-- Overall Conformity Banner -->
+<div class="card mb-3 border-start border-4 {% if report.overall_verdict == 'PASS' %}border-success{% elif report.overall_verdict == 'FAIL' %}border-danger{% else %}border-warning{% endif %}">
+    <div class="card-body py-3 d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div>
+            <div class="small text-uppercase text-muted fw-semibold mb-1">Overall Conformity Assessment</div>
+            <p class="mb-0 fw-medium">{{ conformity_statement }}</p>
+        </div>
+        <div>{% verdict_badge report.overall_verdict %}</div>
     </div>
 </div>
 
-<div class="card mb-3 p-3">
-    <div class="d-flex justify-content-between align-items-center mb-2">
-        <h2 class="h5 mb-0">Report Metadata &amp; Conformity Statement</h2>
-        {% verdict_badge report.overall_verdict %}
+{% if report.review_comments %}
+<div class="alert alert-warning mb-3" role="note">
+    <strong>Reviewer Comments:</strong> {{ report.review_comments }}
+</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+    <!-- Header & Status Card -->
+    <div class="col-12 col-lg-6">
+        <div class="card h-100">
+            <div class="card-header fw-semibold">Report Header &amp; Status</div>
+            <div class="card-body small">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Report No.</dt>
+                    <dd class="col-sm-8 font-monospace">{{ report.report_no }} (Rev {{ report.revision }})</dd>
+                    <dt class="col-sm-4">Workflow Status</dt>
+                    <dd class="col-sm-8">{% status_badge report.status report.get_status_display %}</dd>
+                    <dt class="col-sm-4">Evaluation Mode</dt>
+                    <dd class="col-sm-8">{{ report.get_evaluation_mode_display }}</dd>
+                    <dt class="col-sm-4">Laboratory</dt>
+                    <dd class="col-sm-8">{{ report.organization.name }}</dd>
+                    <dt class="col-sm-4">Test Location</dt>
+                    <dd class="col-sm-8">{{ report.test_location|default:"-" }}</dd>
+                    <dt class="col-sm-4">Tester</dt>
+                    <dd class="col-sm-8">{{ report.tester.get_full_name|default:report.tester.username }}</dd>
+                    <dt class="col-sm-4">Reviewer</dt>
+                    <dd class="col-sm-8">{% if report.reviewer %}{{ report.reviewer.get_full_name|default:report.reviewer.username }}{% else %}-{% endif %}</dd>
+                    <dt class="col-sm-4">Test Dates</dt>
+                    <dd class="col-sm-8">{{ report.test_start_date }} to {{ report.test_end_date|default:"-" }}</dd>
+                    <dt class="col-sm-4">Approved At</dt>
+                    <dd class="col-sm-8">{{ report.approved_at|default:"-" }}</dd>
+                    {% if report.sha256_digest %}
+                    <dt class="col-sm-4">Snapshot SHA-256</dt>
+                    <dd class="col-sm-8 font-monospace text-break">{{ report.sha256_digest }}</dd>
+                    {% endif %}
+                </dl>
+            </div>
+        </div>
     </div>
-    <p class="small mb-3">{{ conformity_statement }}</p>
-    <dl class="row mb-0 small">
-        <dt class="col-sm-3">Status</dt><dd class="col-sm-3">{% status_badge report.status report.get_status_display %}</dd>
-        <dt class="col-sm-3">Evaluation Mode</dt><dd class="col-sm-3">{{ report.get_evaluation_mode_display }}</dd>
-        <dt class="col-sm-3">Laboratory</dt><dd class="col-sm-3">{{ report.organization.name }}</dd>
-        <dt class="col-sm-3">Test Location</dt><dd class="col-sm-3">{{ report.test_location }}</dd>
-        <dt class="col-sm-3">Tester</dt><dd class="col-sm-3">{{ report.tester.get_full_name|default:report.tester.username }}</dd>
-        <dt class="col-sm-3">Reviewer</dt><dd class="col-sm-3">{% if report.reviewer %}{{ report.reviewer.get_full_name|default:report.reviewer.username }}{% else %}-{% endif %}</dd>
-        <dt class="col-sm-3">Test Dates</dt><dd class="col-sm-3">{{ report.test_start_date }} to {{ report.test_end_date|default:"-" }}</dd>
-        <dt class="col-sm-3">Approved At</dt><dd class="col-sm-3">{{ report.approved_at|default:"-" }}</dd>
-        <dt class="col-sm-3">Environment</dt>
-        <dd class="col-sm-9">
-            Temp: {{ report.ambient_temp_start_c|default:"-" }} .. {{ report.ambient_temp_end_c|default:"-" }} °C |
-            RH: {{ report.rel_humidity_start_pct|default:"-" }} .. {{ report.rel_humidity_end_pct|default:"-" }} % |
-            Pressure: {{ report.pressure_hpa|default:"-" }} hPa
-        </dd>
-        {% if report.sha256_digest %}
-        <dt class="col-sm-3">Snapshot SHA-256</dt>
-        <dd class="col-sm-9 font-monospace text-break">{{ report.sha256_digest }}</dd>
-        {% endif %}
-    </dl>
+
+    <!-- Instrument + Environment Column -->
+    <div class="col-12 col-lg-6 d-flex flex-column gap-3">
+        <div class="card">
+            <div class="card-header fw-semibold">Instrument Characteristics</div>
+            <div class="card-body small">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Make / Model</dt>
+                    <dd class="col-sm-8">{{ report.instrument.make }} {{ report.instrument.model_name }}</dd>
+                    <dt class="col-sm-4">Serial No.</dt>
+                    <dd class="col-sm-8 font-monospace">{{ report.instrument.serial_no }}</dd>
+                    <dt class="col-sm-4">Accuracy Class</dt>
+                    <dd class="col-sm-8">Class {{ report.instrument.accuracy_class }} ({{ report.instrument.get_indication_type_display }})</dd>
+                    <dt class="col-sm-4">Max / Min</dt>
+                    <dd class="col-sm-8 font-monospace">{{ report.instrument.max_capacity }} / {{ report.instrument.min_capacity }} {{ report.instrument.unit }}</dd>
+                    <dt class="col-sm-4">d / e / n</dt>
+                    <dd class="col-sm-8 font-monospace">{{ report.instrument.d }} / {{ report.instrument.e }} {{ report.instrument.unit }} (n = {{ report.instrument.n }})</dd>
+                    <dt class="col-sm-4">Range Mode</dt>
+                    <dd class="col-sm-8">{{ report.instrument.get_range_mode_display }}</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card flex-fill">
+            <div class="card-header fw-semibold">Environmental Conditions</div>
+            <div class="card-body small">
+                <dl class="row mb-0">
+                    <dt class="col-sm-5">Ambient Temperature</dt>
+                    <dd class="col-sm-7 font-monospace">{{ report.ambient_temp_start_c|default:"-" }} .. {{ report.ambient_temp_end_c|default:"-" }} °C</dd>
+                    <dt class="col-sm-5">Relative Humidity</dt>
+                    <dd class="col-sm-7 font-monospace">{{ report.rel_humidity_start_pct|default:"-" }} .. {{ report.rel_humidity_end_pct|default:"-" }} %</dd>
+                    <dt class="col-sm-5">Barometric Pressure</dt>
+                    <dd class="col-sm-7 font-monospace">{{ report.pressure_hpa|default:"-" }} hPa</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
 </div>
 
+<!-- Reference Weights Card -->
 <div class="card mb-3">
-    <div class="card-header">Instrument Characteristics</div>
-    <div class="card-body small">
-        <dl class="row mb-0">
-            <dt class="col-sm-2">Make / Model</dt><dd class="col-sm-4">{{ report.instrument.make }} {{ report.instrument.model_name }}</dd>
-            <dt class="col-sm-2">Serial No.</dt><dd class="col-sm-4">{{ report.instrument.serial_no }}</dd>
-            <dt class="col-sm-2">Accuracy Class</dt><dd class="col-sm-4">Class {{ report.instrument.accuracy_class }} ({{ report.instrument.get_indication_type_display }})</dd>
-            <dt class="col-sm-2">Capacity</dt><dd class="col-sm-4">{{ report.instrument.min_capacity }} – {{ report.instrument.max_capacity }} {{ report.instrument.unit }}</dd>
-            <dt class="col-sm-2">e / d / n</dt><dd class="col-sm-4">{{ report.instrument.e }} / {{ report.instrument.d }} / {{ report.instrument.n }}</dd>
-            <dt class="col-sm-2">Range Mode</dt><dd class="col-sm-4">{{ report.instrument.get_range_mode_display }}</dd>
-        </dl>
-    </div>
-</div>
-
-<div class="card mb-3">
-    <div class="card-header">Reference Standards Used</div>
+    <div class="card-header fw-semibold">Reference Weights Used</div>
     <div class="table-responsive">
-        <table class="table table-sm mb-0">
+        <table class="table table-sm align-middle mb-0">
             <thead>
                 <tr>
-                    <th>Identifier</th>
-                    <th>Description</th>
-                    <th>Weight Class</th>
-                    <th>Certificate No. (Snapshot)</th>
-                    <th>Expiry Date (Snapshot)</th>
+                    <th scope="col">Identifier</th>
+                    <th scope="col">Description</th>
+                    <th scope="col">Weight Class</th>
+                    <th scope="col">Certificate No. (Snapshot)</th>
+                    <th scope="col">Expiry Date (Snapshot)</th>
+                    <th scope="col">Status</th>
                 </tr>
             </thead>
             <tbody>
                 {% for link in standard_links %}
-                <tr>
-                    <td>{{ link.reference_standard.identifier }}</td>
+                <tr class="{% if link.expiry_date_snapshot < report.test_start_date %}row-fail{% endif %}">
+                    <td class="fw-medium font-monospace">{{ link.reference_standard.identifier }}</td>
                     <td>{{ link.reference_standard.description }}</td>
-                    <td>{{ link.reference_standard.weight_class }}</td>
-                    <td>{{ link.certificate_no_snapshot }}</td>
-                    <td>{{ link.expiry_date_snapshot }}</td>
+                    <td>{{ link.reference_standard.get_weight_class_display }}</td>
+                    <td class="font-monospace">{{ link.certificate_no_snapshot }}</td>
+                    <td class="font-monospace">{{ link.expiry_date_snapshot }}</td>
+                    <td>
+                        {% if link.expiry_date_snapshot < report.test_start_date %}
+                            <span class="nawi-badge nawi-badge-fail">Expired at test</span>
+                        {% else %}
+                            <span class="nawi-badge nawi-badge-pass">Valid</span>
+                        {% endif %}
+                    </td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="5" class="text-muted text-center py-2">No reference standards linked.</td></tr>
+                <tr><td colspan="6" class="text-muted text-center py-3">No reference standards linked.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
 
+<!-- Summary of Verdicts -->
 <div class="card mb-3">
-    <div class="card-header">Summary of OIML R 76-2 Test Verdicts</div>
+    <div class="card-header fw-semibold">Summary of OIML R 76-2 Test Verdicts</div>
     <div class="table-responsive">
-        <table class="table table-sm mb-0">
+        <table class="table table-sm align-middle mb-0">
             <thead>
                 <tr>
-                    <th>Test Module</th>
-                    <th>Status</th>
-                    <th>Max Observed Error / Spread</th>
-                    <th>Applicable MPE</th>
-                    <th>Remarks</th>
+                    <th scope="col">Test Module</th>
+                    <th scope="col">Verdict</th>
+                    <th scope="col" class="num-cell">Max Observed Error / Spread</th>
+                    <th scope="col" class="num-cell">Applicable MPE</th>
+                    <th scope="col">Remarks</th>
                 </tr>
             </thead>
             <tbody>
                 {% for v in verdicts %}
                 <tr>
-                    <td>{{ v.get_test_code_display }}</td>
+                    <td class="fw-medium">{{ v.get_test_code_display }}</td>
                     <td>{% verdict_badge v.status %}</td>
-                    <td class="font-monospace">{{ v.max_observed_error|default:"-" }}</td>
-                    <td class="font-monospace">{{ v.applicable_mpe|default:"-" }}</td>
+                    <td class="num-cell">{{ v.max_observed_error|default:"-" }}</td>
+                    <td class="num-cell">{{ v.applicable_mpe|default:"-" }}</td>
                     <td class="small text-muted">{{ v.remarks|default:"-" }}</td>
                 </tr>
                 {% endfor %}
@@ -138,174 +187,379 @@
     </div>
 </div>
 
+<!-- Collapsible Test Result Cards -->
 {% if zero_test and zero_test.rows.all %}
 <div class="card mb-3">
-    <div class="card-header">Zero-Setting Test ({{ zero_test.verdict }})</div>
-    <div class="table-responsive">
-        <table class="table table-sm mb-0">
-            <thead><tr><th>Check Type</th><th>Preload L</th><th>Indication I</th><th>ΔL</th><th>E0</th><th>Limit</th><th>Result</th></tr></thead>
-            <tbody>
-                {% for r in zero_test.rows.all %}
-                <tr>
-                    <td>{{ r.get_check_type_display }}</td>
-                    <td class="font-monospace">{{ r.preload_L }}</td>
-                    <td class="font-monospace">{{ r.indication_I }}</td>
-                    <td class="font-monospace">{{ r.delta_L|default:"-" }}</td>
-                    <td class="font-monospace">{{ r.zero_error_E0|default:"-" }}</td>
-                    <td class="font-monospace">{{ r.max_allowed_error|default:"-" }}</td>
-                    <td>{% if r.is_pass %}PASS{% elif r.is_pass == False %}FAIL{% else %}-{% endif %}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+            <span class="fw-semibold">Zero-Setting Test (A.4.2)</span>
+            {% verdict_badge zero_test.verdict %}
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary no-print"
+                data-bs-toggle="collapse" data-bs-target="#collapse-zero"
+                aria-expanded="true" aria-controls="collapse-zero">Toggle</button>
+    </div>
+    <div id="collapse-zero" class="collapse show">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Check Type</th>
+                        <th scope="col" class="num-cell">Preload L</th>
+                        <th scope="col" class="num-cell">Indication I</th>
+                        <th scope="col" class="num-cell">ΔL</th>
+                        <th scope="col" class="num-cell">E0</th>
+                        <th scope="col" class="num-cell">Limit</th>
+                        <th scope="col">Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in zero_test.rows.all %}
+                    <tr class="{% if r.is_pass %}row-pass{% elif r.is_pass == False %}row-fail{% endif %}">
+                        <td>{{ r.get_check_type_display }}</td>
+                        <td class="num-cell">{{ r.preload_L }}</td>
+                        <td class="num-cell">{{ r.indication_I }}</td>
+                        <td class="num-cell">{{ r.delta_L|default:"-" }}</td>
+                        <td class="num-cell">{{ r.zero_error_E0|default:"-" }}</td>
+                        <td class="num-cell">{{ r.max_allowed_error|default:"-" }}</td>
+                        <td>{% if r.is_pass %}{% verdict_badge "PASS" %}{% elif r.is_pass == False %}{% verdict_badge "FAIL" %}{% else %}-{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endif %}
 
 {% if tare_test and tare_test.rows.all %}
 <div class="card mb-3">
-    <div class="card-header">Tare Test ({{ tare_test.verdict }})</div>
-    <div class="table-responsive">
-        <table class="table table-sm mb-0">
-            <thead><tr><th>T</th><th>Dir</th><th>L (net)</th><th>I</th><th>E</th><th>Ec</th><th>MPE</th><th>Result</th></tr></thead>
-            <tbody>
-                {% for r in tare_test.rows.all %}
-                <tr>
-                    <td class="font-monospace">{{ r.tare_value_T }}</td>
-                    <td>{{ r.direction }}</td>
-                    <td class="font-monospace">{{ r.load_L }}</td>
-                    <td class="font-monospace">{{ r.indication_I }}</td>
-                    <td class="font-monospace">{{ r.error_E|default:"-" }}</td>
-                    <td class="font-monospace">{{ r.corrected_error_Ec|default:"-" }}</td>
-                    <td class="font-monospace">{{ r.mpe_limit|default:"-" }}</td>
-                    <td>{% if r.is_pass %}PASS{% elif r.is_pass == False %}FAIL{% else %}-{% endif %}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+            <span class="fw-semibold">Tare Test (A.4.6)</span>
+            {% verdict_badge tare_test.verdict %}
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary no-print"
+                data-bs-toggle="collapse" data-bs-target="#collapse-tare"
+                aria-expanded="true" aria-controls="collapse-tare">Toggle</button>
+    </div>
+    <div id="collapse-tare" class="collapse show">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col" class="num-cell">T</th>
+                        <th scope="col">Dir</th>
+                        <th scope="col" class="num-cell">L (net)</th>
+                        <th scope="col" class="num-cell">I</th>
+                        <th scope="col" class="num-cell">E</th>
+                        <th scope="col" class="num-cell">Ec</th>
+                        <th scope="col" class="num-cell">MPE</th>
+                        <th scope="col">Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in tare_test.rows.all %}
+                    <tr class="{% if r.is_pass %}row-pass{% elif r.is_pass == False %}row-fail{% endif %}">
+                        <td class="num-cell">{{ r.tare_value_T }}</td>
+                        <td>{{ r.direction }}</td>
+                        <td class="num-cell">{{ r.load_L }}</td>
+                        <td class="num-cell">{{ r.indication_I }}</td>
+                        <td class="num-cell">{{ r.error_E|default:"-" }}</td>
+                        <td class="num-cell">{{ r.corrected_error_Ec|default:"-" }}</td>
+                        <td class="num-cell">{{ r.mpe_limit|default:"-" }}</td>
+                        <td>{% if r.is_pass %}{% verdict_badge "PASS" %}{% elif r.is_pass == False %}{% verdict_badge "FAIL" %}{% else %}-{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endif %}
 
 {% if weighing_test and weighing_test.rows.all %}
 <div class="card mb-3">
-    <div class="card-header">Weighing Performance Test ({{ weighing_test.verdict }})</div>
-    <div class="table-responsive">
-        <table class="table table-sm mb-0">
-            <thead><tr><th>#</th><th>Dir</th><th>L</th><th>I</th><th>ΔL</th><th>E</th><th>Ec</th><th>MPE</th><th>Result</th></tr></thead>
-            <tbody>
-                {% for r in weighing_test.rows.all %}
-                <tr>
-                    <td>{{ r.step_order }}</td>
-                    <td>{{ r.direction }}</td>
-                    <td class="font-monospace">{{ r.load_L }}</td>
-                    <td class="font-monospace">{{ r.indication_I }}</td>
-                    <td class="font-monospace">{{ r.delta_L|default:"-" }}</td>
-                    <td class="font-monospace">{{ r.error_E|default:"-" }}</td>
-                    <td class="font-monospace">{{ r.corrected_error_Ec|default:"-" }}</td>
-                    <td class="font-monospace">{{ r.mpe_limit|default:"-" }}</td>
-                    <td>{% if r.is_pass %}PASS{% elif r.is_pass == False %}FAIL{% else %}-{% endif %}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+            <span class="fw-semibold">Weighing Performance Test (A.4.4)</span>
+            {% verdict_badge weighing_test.verdict %}
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary no-print"
+                data-bs-toggle="collapse" data-bs-target="#collapse-weighing"
+                aria-expanded="true" aria-controls="collapse-weighing">Toggle</button>
+    </div>
+    <div id="collapse-weighing" class="collapse show">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">#</th>
+                        <th scope="col">Dir</th>
+                        <th scope="col" class="num-cell">L</th>
+                        <th scope="col" class="num-cell">I</th>
+                        <th scope="col" class="num-cell">ΔL</th>
+                        <th scope="col" class="num-cell">E</th>
+                        <th scope="col" class="num-cell">Ec</th>
+                        <th scope="col" class="num-cell">MPE</th>
+                        <th scope="col">Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in weighing_test.rows.all %}
+                    <tr class="{% if r.is_pass %}row-pass{% elif r.is_pass == False %}row-fail{% endif %}">
+                        <td>{{ r.step_order }}</td>
+                        <td>{{ r.direction }}</td>
+                        <td class="num-cell">{{ r.load_L }}</td>
+                        <td class="num-cell">{{ r.indication_I }}</td>
+                        <td class="num-cell">{{ r.delta_L|default:"-" }}</td>
+                        <td class="num-cell">{{ r.error_E|default:"-" }}</td>
+                        <td class="num-cell">{{ r.corrected_error_Ec|default:"-" }}</td>
+                        <td class="num-cell">{{ r.mpe_limit|default:"-" }}</td>
+                        <td>{% if r.is_pass %}{% verdict_badge "PASS" %}{% elif r.is_pass == False %}{% verdict_badge "FAIL" %}{% else %}-{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endif %}
 
 {% if ecc_test and ecc_test.rows.all %}
 <div class="card mb-3">
-    <div class="card-header">Eccentricity Test ({{ ecc_test.verdict }})</div>
-    <div class="table-responsive">
-        <table class="table table-sm mb-0">
-            <thead><tr><th>Position</th><th>L</th><th>I</th><th>E</th><th>Ec</th><th>MPE</th><th>Result</th></tr></thead>
-            <tbody>
-                {% for r in ecc_test.rows.all %}
-                <tr>
-                    <td>{{ r.position_code }} ({{ r.position_label }})</td>
-                    <td class="font-monospace">{{ r.load_L }}</td>
-                    <td class="font-monospace">{{ r.indication_I }}</td>
-                    <td class="font-monospace">{{ r.error_E|default:"-" }}</td>
-                    <td class="font-monospace">{{ r.corrected_error_Ec|default:"-" }}</td>
-                    <td class="font-monospace">{{ r.mpe_limit|default:"-" }}</td>
-                    <td>{% if r.is_pass %}PASS{% elif r.is_pass == False %}FAIL{% else %}-{% endif %}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+            <span class="fw-semibold">Eccentricity Test (A.4.7)</span>
+            {% verdict_badge ecc_test.verdict %}
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary no-print"
+                data-bs-toggle="collapse" data-bs-target="#collapse-ecc"
+                aria-expanded="true" aria-controls="collapse-ecc">Toggle</button>
+    </div>
+    <div id="collapse-ecc" class="collapse show">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Position</th>
+                        <th scope="col" class="num-cell">L</th>
+                        <th scope="col" class="num-cell">I</th>
+                        <th scope="col" class="num-cell">E</th>
+                        <th scope="col" class="num-cell">Ec</th>
+                        <th scope="col" class="num-cell">MPE</th>
+                        <th scope="col">Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in ecc_test.rows.all %}
+                    <tr class="{% if r.is_pass %}row-pass{% elif r.is_pass == False %}row-fail{% endif %}">
+                        <td>{{ r.position_code }} ({{ r.position_label }})</td>
+                        <td class="num-cell">{{ r.load_L }}</td>
+                        <td class="num-cell">{{ r.indication_I }}</td>
+                        <td class="num-cell">{{ r.error_E|default:"-" }}</td>
+                        <td class="num-cell">{{ r.corrected_error_Ec|default:"-" }}</td>
+                        <td class="num-cell">{{ r.mpe_limit|default:"-" }}</td>
+                        <td>{% if r.is_pass %}{% verdict_badge "PASS" %}{% elif r.is_pass == False %}{% verdict_badge "FAIL" %}{% else %}-{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endif %}
 
 {% if rep_test and rep_test.rows.all %}
 <div class="card mb-3">
-    <div class="card-header">Repeatability Test ({{ rep_test.verdict }})</div>
-    <div class="table-responsive">
-        <table class="table table-sm mb-0">
-            <thead><tr><th>Series</th><th>Run</th><th>L</th><th>I</th><th>P</th><th>E</th><th>MPE</th><th>Result</th></tr></thead>
-            <tbody>
-                {% for r in rep_test.rows.all %}
-                <tr>
-                    <td>{{ r.series_label }}</td>
-                    <td>{{ r.run_number }}</td>
-                    <td class="font-monospace">{{ r.load_L }}</td>
-                    <td class="font-monospace">{{ r.indication_I }}</td>
-                    <td class="font-monospace">{{ r.pre_rounding_P|default:"-" }}</td>
-                    <td class="font-monospace">{{ r.error_E|default:"-" }}</td>
-                    <td class="font-monospace">{{ r.mpe_limit|default:"-" }}</td>
-                    <td>{% if r.is_pass %}PASS{% elif r.is_pass == False %}FAIL{% else %}-{% endif %}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+            <span class="fw-semibold">Repeatability Test (A.4.10)</span>
+            {% verdict_badge rep_test.verdict %}
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary no-print"
+                data-bs-toggle="collapse" data-bs-target="#collapse-rep"
+                aria-expanded="true" aria-controls="collapse-rep">Toggle</button>
+    </div>
+    <div id="collapse-rep" class="collapse show">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Series</th>
+                        <th scope="col">Run</th>
+                        <th scope="col" class="num-cell">L</th>
+                        <th scope="col" class="num-cell">I</th>
+                        <th scope="col" class="num-cell">P</th>
+                        <th scope="col" class="num-cell">E</th>
+                        <th scope="col" class="num-cell">MPE</th>
+                        <th scope="col">Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in rep_test.rows.all %}
+                    <tr class="{% if r.is_pass %}row-pass{% elif r.is_pass == False %}row-fail{% endif %}">
+                        <td>{{ r.series_label }}</td>
+                        <td>{{ r.run_number }}</td>
+                        <td class="num-cell">{{ r.load_L }}</td>
+                        <td class="num-cell">{{ r.indication_I }}</td>
+                        <td class="num-cell">{{ r.pre_rounding_P|default:"-" }}</td>
+                        <td class="num-cell">{{ r.error_E|default:"-" }}</td>
+                        <td class="num-cell">{{ r.mpe_limit|default:"-" }}</td>
+                        <td>{% if r.is_pass %}{% verdict_badge "PASS" %}{% elif r.is_pass == False %}{% verdict_badge "FAIL" %}{% else %}-{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endif %}
 
 {% if disc_test and disc_test.rows.all %}
 <div class="card mb-3">
-    <div class="card-header">Discrimination Test ({{ disc_test.verdict }})</div>
-    <div class="table-responsive">
-        <table class="table table-sm mb-0">
-            <thead><tr><th>Base Load L</th><th>Extra Load</th><th>I Before</th><th>I After</th><th>Displacement (mm)</th><th>Result</th></tr></thead>
-            <tbody>
-                {% for r in disc_test.rows.all %}
-                <tr>
-                    <td class="font-monospace">{{ r.base_load_L }}</td>
-                    <td class="font-monospace">{{ r.extra_load_added }}</td>
-                    <td class="font-monospace">{{ r.indication_before_I|default:"-" }}</td>
-                    <td class="font-monospace">{{ r.indication_after_I|default:"-" }}</td>
-                    <td class="font-monospace">{{ r.displacement_mm|default:"-" }}</td>
-                    <td>{% if r.is_pass %}PASS{% elif r.is_pass == False %}FAIL{% else %}-{% endif %}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+            <span class="fw-semibold">Discrimination Test (A.4.8)</span>
+            {% verdict_badge disc_test.verdict %}
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary no-print"
+                data-bs-toggle="collapse" data-bs-target="#collapse-disc"
+                aria-expanded="true" aria-controls="collapse-disc">Toggle</button>
+    </div>
+    <div id="collapse-disc" class="collapse show">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col" class="num-cell">Base Load L</th>
+                        <th scope="col" class="num-cell">Extra Load</th>
+                        <th scope="col" class="num-cell">I Before</th>
+                        <th scope="col" class="num-cell">I After</th>
+                        <th scope="col" class="num-cell">Displacement (mm)</th>
+                        <th scope="col">Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in disc_test.rows.all %}
+                    <tr class="{% if r.is_pass %}row-pass{% elif r.is_pass == False %}row-fail{% endif %}">
+                        <td class="num-cell">{{ r.base_load_L }}</td>
+                        <td class="num-cell">{{ r.extra_load_added }}</td>
+                        <td class="num-cell">{{ r.indication_before_I|default:"-" }}</td>
+                        <td class="num-cell">{{ r.indication_after_I|default:"-" }}</td>
+                        <td class="num-cell">{{ r.displacement_mm|default:"-" }}</td>
+                        <td>{% if r.is_pass %}{% verdict_badge "PASS" %}{% elif r.is_pass == False %}{% verdict_badge "FAIL" %}{% else %}-{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endif %}
 
 {% if sens_test and sens_test.rows.all %}
 <div class="card mb-3">
-    <div class="card-header">Sensitivity Test ({{ sens_test.verdict }})</div>
-    <div class="table-responsive">
-        <table class="table table-sm mb-0">
-            <thead><tr><th>Base Load L</th><th>Extra Load (MPE)</th><th>Before (mm)</th><th>After (mm)</th><th>Displacement (mm)</th><th>Min Required (mm)</th><th>Result</th></tr></thead>
-            <tbody>
-                {% for r in sens_test.rows.all %}
-                <tr>
-                    <td class="font-monospace">{{ r.base_load_L }}</td>
-                    <td class="font-monospace">{{ r.extra_load_mpe }}</td>
-                    <td class="font-monospace">{{ r.midpoint_before_mm }}</td>
-                    <td class="font-monospace">{{ r.midpoint_after_mm }}</td>
-                    <td class="font-monospace">{{ r.displacement_mm|default:"-" }}</td>
-                    <td class="font-monospace">{{ r.min_required_mm }}</td>
-                    <td>{% if r.is_pass %}PASS{% elif r.is_pass == False %}FAIL{% else %}-{% endif %}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+            <span class="fw-semibold">Sensitivity Test (A.4.9)</span>
+            {% verdict_badge sens_test.verdict %}
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary no-print"
+                data-bs-toggle="collapse" data-bs-target="#collapse-sens"
+                aria-expanded="true" aria-controls="collapse-sens">Toggle</button>
+    </div>
+    <div id="collapse-sens" class="collapse show">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col" class="num-cell">Base Load L</th>
+                        <th scope="col" class="num-cell">Extra Load (MPE)</th>
+                        <th scope="col" class="num-cell">Before (mm)</th>
+                        <th scope="col" class="num-cell">After (mm)</th>
+                        <th scope="col" class="num-cell">Displacement (mm)</th>
+                        <th scope="col" class="num-cell">Min Required (mm)</th>
+                        <th scope="col">Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in sens_test.rows.all %}
+                    <tr class="{% if r.is_pass %}row-pass{% elif r.is_pass == False %}row-fail{% endif %}">
+                        <td class="num-cell">{{ r.base_load_L }}</td>
+                        <td class="num-cell">{{ r.extra_load_mpe }}</td>
+                        <td class="num-cell">{{ r.midpoint_before_mm }}</td>
+                        <td class="num-cell">{{ r.midpoint_after_mm }}</td>
+                        <td class="num-cell">{{ r.displacement_mm|default:"-" }}</td>
+                        <td class="num-cell">{{ r.min_required_mm }}</td>
+                        <td>{% if r.is_pass %}{% verdict_badge "PASS" %}{% elif r.is_pass == False %}{% verdict_badge "FAIL" %}{% else %}-{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endif %}
+
+{% if perms.reports.reject_testreport and report.status == 'SUBMITTED' and report.tester_id != user.pk %}
+<div class="collapse no-print mb-3" id="rejectFormBox">
+    <form method="post" action="{% url 'reports:reject' report.pk %}" class="card card-body border-danger">
+        {% csrf_token %}
+        <h2 class="h6 text-danger mb-2">Return Report for Revision</h2>
+        <div class="mb-2">
+            <label for="id_review_comments" class="form-label small">Review Comments (shown to tester)</label>
+            <textarea id="id_review_comments" name="review_comments" rows="2" class="form-control form-control-sm"
+                      placeholder="Explain which measurements or details need correction..."></textarea>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-danger">Confirm Return for Revision</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#rejectFormBox">Cancel</button>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+<!-- Sticky Action Bar -->
+<div class="sticky-action-bar no-print mt-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'reports:list' %}" class="btn btn-outline-secondary btn-sm">All Reports</a>
+        <a href="{% url 'reports:history' report.pk %}" class="btn btn-outline-secondary btn-sm">Change History</a>
+        <button type="button" onclick="window.print()" class="btn btn-outline-secondary btn-sm">Print</button>
+        {% if perms.reports.view_testreport and report.final_pdf %}
+        <a href="{% url 'reports:download_pdf' report.pk %}" class="btn btn-dark btn-sm">Download PDF</a>
+        {% endif %}
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        {% if perms.reports.change_testreport and can_edit_report %}
+            {% if report.status == 'DRAFT' or report.status == 'CHANGES_REQUESTED' %}
+            <a href="{% url 'reports:edit' report.pk %}" class="btn btn-outline-primary btn-sm">Edit Header</a>
+            <a href="{% url 'tests:wizard_step2' report.pk %}" class="btn btn-primary btn-sm">Open Test Wizard</a>
+            {% endif %}
+        {% endif %}
+        {% if perms.reports.submit_testreport and can_edit_report %}
+            {% if report.status == 'DRAFT' or report.status == 'CHANGES_REQUESTED' %}
+            <form method="post" action="{% url 'reports:submit' report.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-warning btn-sm">
+                    Submit for Review
+                </button>
+            </form>
+            {% endif %}
+        {% endif %}
+        {% if perms.reports.reject_testreport and report.status == 'SUBMITTED' and report.tester_id != user.pk %}
+            <button type="button" class="btn btn-outline-danger btn-sm"
+                    data-bs-toggle="collapse" data-bs-target="#rejectFormBox"
+                    aria-expanded="false" aria-controls="rejectFormBox">
+                Reject
+            </button>
+        {% endif %}
+        {% if perms.reports.approve_testreport and report.status == 'SUBMITTED' and report.tester_id != user.pk %}
+            <form method="post" action="{% url 'reports:approve' report.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-success btn-sm">Approve &amp; Generate PDF</button>
+            </form>
+        {% endif %}
+    </div>
+</div>
 {% endblock %}

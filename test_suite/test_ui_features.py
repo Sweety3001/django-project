@@ -221,4 +221,68 @@ class TestBaseLayoutAndFeedbackMessages:
         serial_resp = client.get(reverse("reports:list"), {"q": ui_env["inst"].serial_no})
         assert serial_resp.context["paginator"].count == 22
 
+    def test_report_detail_cards_expired_standard_flag_and_sticky_actions(self, client, ui_env):
+        from datetime import date
+        from apps.standards.models import ReferenceStandard
+        from apps.tests.models import ZeroSettingRow, ZeroSettingTest
+
+        expired_std = ReferenceStandard.objects.create(
+            organization=ui_env["org"],
+            identifier="STD-EXP-01",
+            description="Old Weight Set",
+            weight_class=ReferenceStandard.WeightClass.M1,
+            nominal_range_desc="10 kg",
+            certificate_no="CERT-EXP-2024",
+            calibration_date=date(2024, 1, 1),
+            expiry_date=date(2025, 1, 1),
+        )
+        report = report_models.TestReport.objects.create(
+            organization=ui_env["org"],
+            applicant=ui_env["applicant"],
+            instrument=ui_env["inst"],
+            tester=ui_env["tester"],
+            evaluation_mode=EvaluationMode.INITIAL,
+            report_no="NAWI/2026/DET-1",
+            test_start_date=date(2026, 12, 1),
+            status=report_models.TestReport.WorkflowStatus.SUBMITTED,
+        )
+        report_models.ReportReferenceStandard.objects.create(
+            report=report,
+            reference_standard=expired_std,
+            certificate_no_snapshot=expired_std.certificate_no,
+            expiry_date_snapshot=expired_std.expiry_date,
+        )
+        z_test = ZeroSettingTest.objects.create(report=report, verdict=VerdictStatus.PASS)
+        ZeroSettingRow.objects.create(
+            test=z_test,
+            check_type=ZeroSettingRow.CheckType.ACCURACY,
+            preload_L="0",
+            indication_I="0.00",
+            delta_L="0.00",
+            zero_error_E0="0.000",
+            max_allowed_error="0.25",
+            is_pass=True,
+        )
+
+        # Reviewer sees Reject & Approve, expired standard flag, collapsible test cards, sticky action bar
+        client.force_login(ui_env["reviewer"])
+        rev_resp = client.get(reverse("reports:detail", args=[report.pk]))
+        assert rev_resp.status_code == 200
+        rev_html = rev_resp.content.decode()
+        assert "Overall Conformity Assessment" in rev_html
+        assert "Expired at test" in rev_html
+        assert "sticky-action-bar" in rev_html
+        assert 'data-bs-toggle="collapse"' in rev_html
+        assert "row-pass" in rev_html
+        assert "Approve &amp; Generate PDF" in rev_html
+        assert "Confirm Return for Revision" in rev_html
+
+        # Tester cannot see Approve/Reject or Open Test Wizard on SUBMITTED report
+        client.force_login(ui_env["tester"])
+        tester_html = client.get(reverse("reports:detail", args=[report.pk])).content.decode()
+        assert "Approve &amp; Generate PDF" not in tester_html
+        assert "Confirm Return for Revision" not in tester_html
+        assert "Open Test Wizard" not in tester_html
+
+
 
