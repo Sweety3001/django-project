@@ -23,6 +23,7 @@ from apps.core.permissions import (
     ReportSubmitMixin,
     RolePermissionMixin,
 )
+from apps.core.views import FormFeedbackMixin
 from apps.reports.forms import TestReportForm
 from apps.reports.models import ReportReferenceStandard, TestReport, ensure_report_verdicts
 from apps.reports.pdf import _conformity_statement, approve_and_seal_report
@@ -107,10 +108,11 @@ class ReportDetailView(RolePermissionMixin, DetailView):
         return ctx
 
 
-class ReportCreateView(ReportCreateMixin, CreateView):
+class ReportCreateView(FormFeedbackMixin, ReportCreateMixin, CreateView):
     model = TestReport
     form_class = TestReportForm
     template_name = "reports/report_form.html"
+    success_message = "Report created."
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
@@ -128,10 +130,11 @@ class ReportCreateView(ReportCreateMixin, CreateView):
         return reverse_lazy("reports:detail", kwargs={"pk": self.object.pk})
 
 
-class ReportUpdateView(ReportEditMixin, UpdateView):
+class ReportUpdateView(FormFeedbackMixin, ReportEditMixin, UpdateView):
     model = TestReport
     form_class = TestReportForm
     template_name = "reports/report_form.html"
+    success_message = "Report updated."
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
@@ -192,6 +195,7 @@ class ReportSubmitView(ReportSubmitMixin, View):
         report.status = TestReport.WorkflowStatus.SUBMITTED
         report.submitted_at = timezone.now()
         report.save(update_fields=["status", "submitted_at", "updated_at"])
+        messages.success(request, "Report submitted for review.")
         return redirect("reports:detail", pk=report.pk)
 
 
@@ -241,6 +245,7 @@ class ReportRejectView(ReportRejectMixin, View):
         report.reviewer = request.user
         report.review_comments = request.POST.get("review_comments", "")
         report.save(update_fields=["status", "reviewer", "review_comments", "updated_at"])
+        messages.warning(request, "Report returned for revision.")
         return redirect("reports:detail", pk=report.pk)
 
 

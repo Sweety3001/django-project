@@ -21,6 +21,7 @@ from apps.accounts.models import Organization, UserProfile
 from apps.accounts.roles import assign_user_role
 from apps.core.models import AuditLog
 from apps.core.permissions import AdminRequiredMixin
+from apps.core.views import FormFeedbackMixin
 
 User = get_user_model()
 
@@ -91,6 +92,10 @@ class UserCreateView(AdminRequiredMixin, CreateView):
         ctx["is_create"] = True
         return ctx
 
+    def form_invalid(self, form):
+        messages.error(self.request, "Please fix the highlighted fields.")
+        return super().form_invalid(form)
+
     def form_valid(self, form):
         with transaction.atomic():
             user = form.save(commit=False)
@@ -150,6 +155,10 @@ class UserUpdateView(AdminRequiredMixin, UpdateView):
         ctx = super().get_context_data(**kwargs)
         ctx["is_create"] = False
         return ctx
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Please fix the highlighted fields.")
+        return super().form_invalid(form)
 
     def form_valid(self, form):
         with transaction.atomic():
@@ -241,6 +250,7 @@ class UserPasswordResetView(AdminRequiredMixin, View):
                 )
             messages.success(request, f"Password reset for user '{target_user.username}'.")
             return redirect("accounts:user_list")
+        messages.error(request, "Please fix the highlighted fields.")
         return render(request, self.template_name, {"form": form, "target_user": target_user})
 
 
@@ -251,9 +261,10 @@ class OrganizationListView(AdminRequiredMixin, ListView):
     permission_required = ("accounts.view_organization",)
 
 
-class OrganizationUpdateView(AdminRequiredMixin, UpdateView):
+class OrganizationUpdateView(FormFeedbackMixin, AdminRequiredMixin, UpdateView):
     model = Organization
     form_class = OrganizationForm
     template_name = "accounts/organization_form.html"
     permission_required = ("accounts.change_organization",)
     success_url = reverse_lazy("accounts:organization_list")
+    success_message = "Laboratory details updated."

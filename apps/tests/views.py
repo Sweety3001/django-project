@@ -24,6 +24,7 @@ from apps.core.permissions import (
     TesterRequiredMixin,
     ensure_report_owner_or_admin,
 )
+from apps.core.views import FormFeedbackMixin
 from apps.instruments.models import Instrument
 from apps.reports.forms import TestReportForm
 from apps.reports.models import TestReport, ensure_report_verdicts
@@ -136,10 +137,11 @@ class _EditableReportWizardMixin(TesterRequiredMixin):
 # ---------------------------------------------------------------------------
 
 
-class WizardStep1CreateView(ReportCreateMixin, CreateView):
+class WizardStep1CreateView(FormFeedbackMixin, ReportCreateMixin, CreateView):
     model = TestReport
     form_class = TestReportForm
     template_name = "tests/wizard_step1.html"
+    success_message = "Test session created."
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
@@ -158,14 +160,16 @@ class WizardStep1CreateView(ReportCreateMixin, CreateView):
             form.instance.status = TestReport.WorkflowStatus.DRAFT
             self.object = form.save()
             sync_report_standards(self.object, form.cleaned_data.get("reference_standards", []))
+        messages.success(self.request, self.success_message)
         return redirect("tests:wizard_step2", report_id=self.object.pk)
 
 
-class WizardStep1UpdateView(ReportEditMixin, UpdateView):
+class WizardStep1UpdateView(FormFeedbackMixin, ReportEditMixin, UpdateView):
     model = TestReport
     form_class = TestReportForm
     pk_url_kwarg = "report_id"
     template_name = "tests/wizard_step1.html"
+    success_message = "Session details updated."
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
@@ -190,6 +194,7 @@ class WizardStep1UpdateView(ReportEditMixin, UpdateView):
             sync_report_standards(self.object, form.cleaned_data.get("reference_standards", []))
             ensure_report_verdicts(self.object, sync_applicability=True)
             update_overall_report_verdict(self.object)
+        messages.success(self.request, self.success_message)
         return redirect("tests:wizard_step2", report_id=self.object.pk)
 
 
@@ -296,9 +301,12 @@ class WizardStep2ZeroTareView(_EditableReportWizardMixin, View):
                 evaluate_and_save_zero_and_tare(self.report, zero_test, tare_test, tare_setting_input)
 
             if request.POST.get("action") == "save_stay":
+                messages.success(request, "Zero & tare results saved.")
                 return redirect("tests:wizard_step2", report_id=self.report.pk)
+            messages.success(request, "Zero & tare results saved.")
             return redirect("tests:wizard_step3", report_id=self.report.pk)
 
+        messages.error(request, "Please fix the highlighted fields.")
         ctx = self._base_context(2)
         ctx.update(
             {
@@ -387,9 +395,12 @@ class WizardStep3WeighingView(_EditableReportWizardMixin, View):
                 formset.save()
                 evaluate_and_save_weighing(self.report, weighing_test)
             if request.POST.get("action") == "save_stay":
+                messages.success(request, "Weighing results saved.")
                 return redirect("tests:wizard_step3", report_id=self.report.pk)
+            messages.success(request, "Weighing results saved.")
             return redirect("tests:wizard_step4", report_id=self.report.pk)
 
+        messages.error(request, "Please fix the highlighted fields.")
         ctx = self._base_context(3)
         ctx.update({"form": form, "formset": formset, "weighing_test": weighing_test})
         return render(request, self.template_name, ctx)
@@ -471,9 +482,12 @@ class WizardStep4EccentricityView(_EditableReportWizardMixin, View):
                 formset.save()
                 evaluate_and_save_eccentricity(self.report, ecc_test)
             if request.POST.get("action") == "save_stay":
+                messages.success(request, "Eccentricity results saved.")
                 return redirect("tests:wizard_step4", report_id=self.report.pk)
+            messages.success(request, "Eccentricity results saved.")
             return redirect("tests:wizard_step5", report_id=self.report.pk)
 
+        messages.error(request, "Please fix the highlighted fields.")
         ctx = self._base_context(4)
         ctx.update({"form": form, "formset": formset, "ecc_test": ecc_test})
         return render(request, self.template_name, ctx)
@@ -543,9 +557,12 @@ class WizardStep5RepeatabilityView(_EditableReportWizardMixin, View):
                 formset.save()
                 evaluate_and_save_repeatability(self.report, rep_test)
             if request.POST.get("action") == "save_stay":
+                messages.success(request, "Repeatability results saved.")
                 return redirect("tests:wizard_step5", report_id=self.report.pk)
+            messages.success(request, "Repeatability results saved.")
             return redirect("tests:wizard_step6", report_id=self.report.pk)
 
+        messages.error(request, "Please fix the highlighted fields.")
         ctx = self._base_context(5)
         ctx.update(
             {
@@ -627,12 +644,14 @@ class WizardStep6DiscriminationView(_EditableReportWizardMixin, View):
             with transaction.atomic():
                 formset.save()
                 evaluate_and_save_discrimination(self.report, disc_test)
+            messages.success(request, "Discrimination results saved.")
             if request.POST.get("action") == "save_stay":
                 return redirect("tests:wizard_step6", report_id=self.report.pk)
             if self.report.instrument.indication_type == Instrument.IndicationType.NON_SELF:
                 return redirect("tests:wizard_sensitivity", report_id=self.report.pk)
             return redirect("tests:wizard_step7", report_id=self.report.pk)
 
+        messages.error(request, "Please fix the highlighted fields.")
         ctx = self._base_context(6)
         ctx.update(
             {
@@ -714,10 +733,12 @@ class WizardStepSensitivityView(_EditableReportWizardMixin, View):
             with transaction.atomic():
                 formset.save()
                 evaluate_and_save_sensitivity(self.report, sens_test)
+            messages.success(request, "Sensitivity results saved.")
             if request.POST.get("action") == "save_stay":
                 return redirect("tests:wizard_sensitivity", report_id=self.report.pk)
             return redirect("tests:wizard_step7", report_id=self.report.pk)
 
+        messages.error(request, "Please fix the highlighted fields.")
         ctx = self._base_context("6b")
         ctx.update(
             {
@@ -773,6 +794,7 @@ class WizardStep7ReviewView(_EditableReportWizardMixin, View):
         self.report.status = TestReport.WorkflowStatus.SUBMITTED
         self.report.submitted_at = timezone.now()
         self.report.save(update_fields=["status", "submitted_at", "updated_at"])
+        messages.success(request, "Session submitted for review.")
         return redirect("reports:detail", pk=self.report.pk)
 
 

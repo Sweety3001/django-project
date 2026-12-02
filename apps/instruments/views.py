@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from django.contrib import messages
 from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponseRedirect
@@ -10,6 +11,7 @@ from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from apps.core.models import AccuracyClass
 from apps.core.permissions import RolePermissionMixin, TesterRequiredMixin
+from apps.core.views import FormFeedbackMixin
 from apps.instruments.forms import ApplicantForm, InstrumentForm, InstrumentRangeFormSet
 from apps.instruments.models import Applicant, Instrument
 
@@ -72,11 +74,18 @@ class _InstrumentRangeFormsetMixin:
             range_formset = InstrumentRangeFormSet(self.request.POST, instance=self.object)
             if not range_formset.is_valid():
                 transaction.set_rollback(True)
+                messages.error(self.request, "Please fix the highlighted fields.")
                 return self.render_to_response(
                     self.get_context_data(form=form, range_formset=range_formset)
                 )
             range_formset.save()
+        if getattr(self, "success_message", ""):
+            messages.success(self.request, self.success_message)
         return HttpResponseRedirect(self.get_success_url())
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Please fix the highlighted fields.")
+        return super().form_invalid(form)
 
 
 class InstrumentCreateView(TesterRequiredMixin, _InstrumentRangeFormsetMixin, CreateView):
@@ -84,6 +93,7 @@ class InstrumentCreateView(TesterRequiredMixin, _InstrumentRangeFormsetMixin, Cr
     form_class = InstrumentForm
     template_name = "instruments/instrument_form.html"
     permission_required = ("instruments.add_instrument",)
+    success_message = "Instrument created."
 
     def get_success_url(self):
         return reverse_lazy("instruments:detail", kwargs={"pk": self.object.pk})
@@ -94,6 +104,7 @@ class InstrumentUpdateView(TesterRequiredMixin, _InstrumentRangeFormsetMixin, Up
     form_class = InstrumentForm
     template_name = "instruments/instrument_form.html"
     permission_required = ("instruments.change_instrument",)
+    success_message = "Instrument updated."
 
     def get_success_url(self):
         return reverse_lazy("instruments:detail", kwargs={"pk": self.object.pk})
@@ -107,17 +118,19 @@ class ApplicantListView(RolePermissionMixin, ListView):
     paginate_by = 25
 
 
-class ApplicantCreateView(TesterRequiredMixin, CreateView):
+class ApplicantCreateView(FormFeedbackMixin, TesterRequiredMixin, CreateView):
     model = Applicant
     form_class = ApplicantForm
     template_name = "instruments/applicant_form.html"
     permission_required = ("instruments.add_applicant",)
     success_url = reverse_lazy("instruments:applicant_list")
+    success_message = "Applicant created."
 
 
-class ApplicantUpdateView(TesterRequiredMixin, UpdateView):
+class ApplicantUpdateView(FormFeedbackMixin, TesterRequiredMixin, UpdateView):
     model = Applicant
     form_class = ApplicantForm
     template_name = "instruments/applicant_form.html"
     permission_required = ("instruments.change_applicant",)
     success_url = reverse_lazy("instruments:applicant_list")
+    success_message = "Applicant updated."

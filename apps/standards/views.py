@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from apps.core.permissions import AdminRequiredMixin, RolePermissionMixin
+from apps.core.views import FormFeedbackMixin
 from apps.standards.forms import ReferenceStandardForm
 from apps.standards.models import ReferenceStandard
 
@@ -64,21 +65,23 @@ class ReferenceStandardDetailView(RolePermissionMixin, DetailView):
         return ctx
 
 
-class ReferenceStandardCreateView(AdminRequiredMixin, CreateView):
+class ReferenceStandardCreateView(FormFeedbackMixin, AdminRequiredMixin, CreateView):
     model = ReferenceStandard
     form_class = ReferenceStandardForm
     template_name = "standards/standard_form.html"
     permission_required = ("standards.add_referencestandard",)
+    success_message = "Reference weight set created."
 
     def get_success_url(self):
         return reverse_lazy("standards:detail", kwargs={"pk": self.object.pk})
 
 
-class ReferenceStandardUpdateView(AdminRequiredMixin, UpdateView):
+class ReferenceStandardUpdateView(FormFeedbackMixin, AdminRequiredMixin, UpdateView):
     model = ReferenceStandard
     form_class = ReferenceStandardForm
     template_name = "standards/standard_form.html"
     permission_required = ("standards.change_referencestandard",)
+    success_message = "Reference weight set updated."
 
     def get_success_url(self):
         return reverse_lazy("standards:detail", kwargs={"pk": self.object.pk})
