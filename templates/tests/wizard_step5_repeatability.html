@@ -9,18 +9,30 @@
 <form method="post" id="wizard-step5-form">
     {% csrf_token %}
     <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <span>Repeatability (Clause A.4.10 — Required Repeats per Series: {{ required_repeats }})</span>
-            <span id="rep-series-summary" class="small">Spread: -</span>
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="fw-semibold">Repeatability (Clause A.4.10 — Required Repeats per Series: {{ required_repeats }})</span>
+            <div class="d-flex align-items-center gap-2">
+                <span class="nawi-badge nawi-badge-muted" id="rep-progress">0 of 0 runs entered</span>
+                <span id="rep-series-summary" class="small">Spread: -</span>
+            </div>
         </div>
         <div class="card-body">
             {{ formset.management_form }}
-            <div class="table-responsive">
-                <table class="table table-sm align-middle">
+            <div class="table-sticky-wrap">
+                <table class="table table-sm table-sticky align-middle mb-0">
                     <thead>
                         <tr>
-                            <th>Series</th><th>Run #</th><th>Load L</th><th>Indication I</th><th>ΔL</th><th>E0</th>
-                            <th>P (Pre-round)</th><th>Corrected Ec</th><th>MPE (±)</th><th>Verdict</th><th>Del</th>
+                            <th scope="col">Series</th>
+                            <th scope="col">Run #</th>
+                            <th scope="col" class="num-cell">Load L ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">Indication I ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">ΔL ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">E0 ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">P (Pre-round)</th>
+                            <th scope="col" class="num-cell">Ec ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">MPE (± {{ instrument.unit }})</th>
+                            <th scope="col">Verdict</th>
+                            <th scope="col" class="text-center">Del</th>
                         </tr>
                     </thead>
                     <tbody id="rep-tbody">
@@ -33,25 +45,28 @@
                             <td>{{ f.indication_I }}</td>
                             <td>{{ f.delta_L }}</td>
                             <td>{{ f.zero_error_E0 }}</td>
-                            <td class="live-p font-monospace">-</td>
-                            <td class="live-ec font-monospace">-</td>
-                            <td class="live-mpe font-monospace">-</td>
+                            <td class="live-p num-cell">-</td>
+                            <td class="live-ec num-cell">-</td>
+                            <td class="live-mpe num-cell">-</td>
                             <td class="live-status">-</td>
-                            <td>{{ f.DELETE }}</td>
+                            <td class="text-center">
+                                <span class="d-none">{{ f.DELETE }}</span>
+                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" data-remove-row aria-label="Remove repeat run row">&times;</button>
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-            <button type="button" id="add-rep-row" class="btn btn-sm btn-outline-secondary">+ Add Repeat Run</button>
+            <button type="button" id="add-rep-row" class="btn btn-sm btn-outline-secondary mt-2">+ Add Repeat Run</button>
         </div>
     </div>
 
-    <div class="d-flex justify-content-between">
-        <a href="{% url 'tests:wizard_step4' report.pk %}" class="btn btn-outline-secondary">Back to Step 4</a>
+    <div class="sticky-action-bar d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <button type="submit" name="action" value="prev" class="btn btn-outline-secondary">Save &amp; Previous</button>
         <div class="d-flex gap-2">
             <button type="submit" name="action" value="save_stay" class="btn btn-outline-primary">Save</button>
-            <button type="submit" name="action" value="next" class="btn btn-primary">Save & Continue to Step 6</button>
+            <button type="submit" name="action" value="next" class="btn btn-primary">Save &amp; Continue to Step 6</button>
         </div>
     </div>
 </form>
@@ -65,11 +80,14 @@
         <td>{{ formset.empty_form.indication_I }}</td>
         <td>{{ formset.empty_form.delta_L }}</td>
         <td>{{ formset.empty_form.zero_error_E0 }}</td>
-        <td class="live-p font-monospace">-</td>
-        <td class="live-ec font-monospace">-</td>
-        <td class="live-mpe font-monospace">-</td>
+        <td class="live-p num-cell">-</td>
+        <td class="live-ec num-cell">-</td>
+        <td class="live-mpe num-cell">-</td>
         <td class="live-status">-</td>
-        <td>{{ formset.empty_form.DELETE }}</td>
+        <td class="text-center">
+            <span class="d-none">{{ formset.empty_form.DELETE }}</span>
+            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" data-remove-row aria-label="Remove repeat run row">&times;</button>
+        </td>
     </tr>
 </template>
 
@@ -77,8 +95,13 @@
 <script>
 (function () {
     const formEl = document.getElementById("wizard-step5-form");
+    function activeRows() {
+        return Array.from(document.querySelectorAll("#rep-tbody tr.rep-row")).filter(
+            (tr) => !window.isWizardRowDeleted(tr)
+        );
+    }
     function collect() {
-        const rows = Array.from(document.querySelectorAll("#rep-tbody tr.rep-row")).map((tr) => ({
+        const rows = activeRows().map((tr) => ({
             series_label: tr.querySelector("[name$='-series_label']")?.value || "DEFAULT",
             load_L: tr.querySelector("[name$='-load_L']")?.value,
             indication_I: tr.querySelector("[name$='-indication_I']")?.value,
@@ -88,7 +111,7 @@
         return { rows };
     }
     function render(data, badgeHtml) {
-        const trs = document.querySelectorAll("#rep-tbody tr.rep-row");
+        const trs = activeRows();
         (data.rows || []).forEach((r, idx) => {
             const tr = trs[idx];
             if (!tr) return;
@@ -96,14 +119,19 @@
             tr.querySelector(".live-ec").textContent = r.net_error ?? "-";
             tr.querySelector(".live-mpe").textContent = r.mpe_limit ?? "-";
             tr.querySelector(".live-status").innerHTML = badgeHtml(r.status);
+            window.applyRowVerdict(tr, r.status);
         });
         const seriesParts = Object.entries(data.series || {}).map(
             ([lbl, info]) => `${lbl}: spread ${info.spread} / MPE ${info.mpe_used} ${badgeHtml(info.is_pass ? "PASS" : "FAIL")}`
         );
-        document.getElementById("rep-series-summary").innerHTML = seriesParts.join(" | ") || "-";
+        document.getElementById("rep-series-summary").innerHTML = seriesParts.join(" | ") || "Spread: -";
     }
+    const updateProg = window.bindProgressCounter("rep-tbody", "rep-progress", "[name$='-indication_I']", "runs");
     const trigger = window.bindLivePreview(formEl, "{{ preview_url }}", collect, render);
-    window.initDynamicFormset("rep", "rep-tbody", "rep-empty-row", "add-rep-row", trigger);
+    window.initDynamicFormset("rep", "rep-tbody", "rep-empty-row", "add-rep-row", function () {
+        updateProg();
+        if (trigger) trigger();
+    });
 })();
 </script>
 {% endblock %}

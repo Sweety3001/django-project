@@ -1,28 +1,40 @@
 <div class="mb-4">
-    <div class="d-flex justify-content-between align-items-center mb-2">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
         <h1 class="h4 mb-0">
             {% if report %}
-            Test Session: {{ report.report_no }}
+            Test Session: <span class="font-monospace">{{ report.report_no }}</span>
             {% else %}
             New OIML R 76-2 Test Session
             {% endif %}
         </h1>
         {% if instrument %}
-        <span class="badge bg-light text-dark border">
+        <span class="badge bg-light text-dark border font-monospace">
             Class {{ instrument.accuracy_class }} | Max {{ instrument.max_capacity }} {{ instrument.unit }} |
             e={{ instrument.e }} | d={{ instrument.d }} | n={{ instrument.n }}
         </span>
         {% endif %}
     </div>
-    <ul class="nav nav-pills nav-fill bg-white border rounded p-1 small">
-        {% for s in wizard_steps %}
-        <li class="nav-item">
-            {% if s.url %}
-            <a class="nav-link {% if s.active %}active{% endif %}" href="{{ s.url }}">{{ s.label }}</a>
-            {% else %}
-            <span class="nav-link {% if s.active %}active{% else %}disabled{% endif %}">{{ s.label }}</span>
-            {% endif %}
-        </li>
-        {% endfor %}
-    </ul>
+    <nav aria-label="Test wizard steps">
+        <ul class="nav nav-pills wizard-stepper bg-white border rounded p-1 small flex-nowrap overflow-auto">
+            {% for s in wizard_steps %}
+            <li class="nav-item flex-shrink-0">
+                {% if s.url %}
+                <a class="nav-link d-flex align-items-center gap-1 {% if s.active %}active{% endif %}" href="{{ s.url }}">
+                    <span class="step-dot {% if s.status == 'PASS' %}step-dot-pass{% elif s.status == 'FAIL' %}step-dot-fail{% elif s.status == 'NA' %}step-dot-na{% else %}step-dot-incomplete{% endif %}"
+                          aria-hidden="true"></span>
+                    <span>{{ s.label }}</span>
+                    {% if s.status == 'PASS' and not s.active %}
+                    <span class="text-success fw-bold" aria-label="Completed">✓</span>
+                    {% endif %}
+                </a>
+                {% else %}
+                <span class="nav-link d-flex align-items-center gap-1 {% if s.active %}active{% else %}disabled{% endif %}">
+                    <span class="step-dot step-dot-incomplete" aria-hidden="true"></span>
+                    <span>{{ s.label }}</span>
+                </span>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </nav>
 </div>

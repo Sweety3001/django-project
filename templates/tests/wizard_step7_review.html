@@ -1,6 +1,7 @@
 {% extends "base.html" %}
+{% load nawi_badges %}
 
-{% block title %}Step 7: Session Review & Submit | OIML R 76-2{% endblock %}
+{% block title %}Step 7: Session Review &amp; Submit | OIML R 76-2{% endblock %}
 
 {% block content %}
 {% include "tests/_wizard_header.html" %}
@@ -12,30 +13,69 @@
 </div>
 {% endif %}
 
+{% if incomplete_verdicts %}
+<div class="alert alert-warning" role="alert">
+    <strong>Incomplete Required Tests:</strong>
+    Complete the following mandatory test(s) before submitting this session for review:
+    <ul class="mb-0 mt-1 small">
+        {% for mv in incomplete_verdicts %}
+        <li>{{ mv.get_test_code_display }}</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
 <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span>Overall Test Session Summary</span>
-        {% load nawi_badges %}
+        <span class="fw-semibold">Overall Test Session Summary</span>
         {% verdict_badge report.overall_verdict %}
     </div>
+    <div class="card-body pb-2">
+        <div class="row g-2 mb-3 small">
+            <div class="col-6 col-md-3">
+                <div class="stat-tile">
+                    <div class="stat-label">Passed</div>
+                    <div class="stat-value text-success">{{ passed_verdicts|length }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-tile">
+                    <div class="stat-label">Failed</div>
+                    <div class="stat-value text-danger">{{ failed_verdicts|length }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-tile">
+                    <div class="stat-label">Incomplete</div>
+                    <div class="stat-value text-warning">{{ incomplete_verdicts|length }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-tile">
+                    <div class="stat-label">N/A</div>
+                    <div class="stat-value text-secondary">{{ na_verdicts|length }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th>Test Module</th>
-                    <th>Status</th>
-                    <th>Max Observed Error / Spread</th>
-                    <th>Applicable MPE</th>
-                    <th>Remarks</th>
+                    <th scope="col">Test Module</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="num-cell">Max Observed Error / Spread</th>
+                    <th scope="col" class="num-cell">Applicable MPE</th>
+                    <th scope="col">Remarks</th>
                 </tr>
             </thead>
             <tbody>
                 {% for v in verdicts %}
-                <tr>
-                    <td>{{ v.get_test_code_display }}</td>
+                <tr class="{% if v.status == 'PASS' %}row-pass{% elif v.status == 'FAIL' %}row-fail{% elif v.status == 'INCOMPLETE' %}row-incomplete{% endif %}">
+                    <td class="fw-medium">{{ v.get_test_code_display }}</td>
                     <td>{% verdict_badge v.status %}</td>
-                    <td class="font-monospace">{{ v.max_observed_error|default:"-" }}</td>
-                    <td class="font-monospace">{{ v.applicable_mpe|default:"-" }}</td>
+                    <td class="num-cell">{{ v.max_observed_error|default:"-" }}</td>
+                    <td class="num-cell">{{ v.applicable_mpe|default:"-" }}</td>
                     <td class="small text-muted">{{ v.remarks|default:"-" }}</td>
                 </tr>
                 {% empty %}
@@ -52,14 +92,19 @@
     are not implemented in this workflow and are recorded as <code>NA</code> ("Not implemented").
 </div>
 
-<div class="d-flex justify-content-between">
+<div class="sticky-action-bar d-flex justify-content-between align-items-center flex-wrap gap-2">
     <a href="{% if is_non_self %}{% url 'tests:wizard_sensitivity' report.pk %}{% else %}{% url 'tests:wizard_step6' report.pk %}{% endif %}" class="btn btn-outline-secondary">Back to Previous Step</a>
-    <div class="d-flex gap-2">
+    <div class="d-flex align-items-center flex-wrap gap-2">
         <a href="{% url 'reports:detail' report.pk %}" class="btn btn-outline-primary">View Report Detail</a>
         {% if perms.reports.submit_testreport %}
-        <form method="post" class="m-0">
+        <form method="post" class="m-0 d-flex align-items-center gap-2">
             {% csrf_token %}
+            {% if report.overall_verdict == 'INCOMPLETE' %}
+            <span class="small text-muted">Complete all missing tests to enable submission.</span>
+            <button type="submit" class="btn btn-success" disabled>Submit Session for Review</button>
+            {% else %}
             <button type="submit" class="btn btn-success">Submit Session for Review</button>
+            {% endif %}
         </form>
         {% endif %}
     </div>

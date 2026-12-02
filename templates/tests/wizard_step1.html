@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load crispy_forms_tags %}
+{% load static crispy_forms_tags %}
 
 {% block title %}Step 1: Instrument & Conditions | OIML R 76-2{% endblock %}
 
@@ -9,18 +9,19 @@
 <div class="row g-4">
     <div class="col-lg-8">
         <div class="card p-4">
-            <form method="post">
+            <form method="post" id="wizard-step1-form">
                 {% csrf_token %}
+                <div id="std-expiry-warning" class="alert alert-warning d-none small mb-3" role="alert"></div>
                 {% crispy form %}
-                <div class="mt-3 d-flex justify-content-end">
-                    <button type="submit" class="btn btn-primary">Save & Continue to Step 2</button>
+                <div class="sticky-action-bar mt-3 d-flex justify-content-end gap-2">
+                    <button type="submit" class="btn btn-primary">Save &amp; Continue to Step 2</button>
                 </div>
             </form>
         </div>
     </div>
     <div class="col-lg-4">
         <div class="card">
-            <div class="card-header">Selected Instrument OIML Summary</div>
+            <div class="card-header fw-semibold">Selected Instrument OIML Summary</div>
             <div class="card-body small" id="instrument-summary-box">
                 <p class="text-muted mb-0">Select an instrument to preview its Class, intervals, and Table 6 MPE limits.</p>
             </div>
@@ -28,12 +29,19 @@
     </div>
 </div>
 
+<script src="{% static 'js/oiml_wizard.js' %}"></script>
 <script>
 (function () {
+    const formEl = document.getElementById("wizard-step1-form");
+    if (window.bindWizardDirtyGuard) window.bindWizardDirtyGuard(formEl);
+
     const instSelect = document.getElementById("id_instrument");
     const modeSelect = document.getElementById("id_evaluation_mode");
+    const startDateEl = document.getElementById("id_test_start_date");
     const box = document.getElementById("instrument-summary-box");
+    const stdWarningEl = document.getElementById("std-expiry-warning");
     const baseUrl = "{% url 'tests:instrument_info' 0 %}";
+    const stdExpiryMap = {{ standards_expiry_json|default:"{}"|safe }};
 
     async function refreshInstrument() {
         if (!instSelect || !instSelect.value) return;
@@ -45,16 +53,41 @@
             box.innerHTML = `
                 <dl class="row mb-0">
                     <dt class="col-5">Class</dt><dd class="col-7">Class ${d.accuracy_class}</dd>
-                    <dt class="col-5">Capacity</dt><dd class="col-7">${d.min_capacity} – ${d.max_capacity} ${d.unit}</dd>
-                    <dt class="col-5">e / d / n</dt><dd class="col-7">${d.e} / ${d.d} / ${d.n}</dd>
-                    <dt class="col-5">MPE @ Min</dt><dd class="col-7">± ${d.mpe_at_min} ${d.unit}</dd>
-                    <dt class="col-5">MPE @ Max</dt><dd class="col-7">± ${d.mpe_at_max} ${d.unit}</dd>
+                    <dt class="col-5">Capacity</dt><dd class="col-7 font-monospace">${d.min_capacity} – ${d.max_capacity} ${d.unit}</dd>
+                    <dt class="col-5">e / d / n</dt><dd class="col-7 font-monospace">${d.e} / ${d.d} / ${d.n}</dd>
+                    <dt class="col-5">MPE @ Min</dt><dd class="col-7 font-monospace">± ${d.mpe_at_min} ${d.unit}</dd>
+                    <dt class="col-5">MPE @ Max</dt><dd class="col-7 font-monospace">± ${d.mpe_at_max} ${d.unit}</dd>
                 </dl>`;
         } catch (_e) {}
     }
+
+    function checkStandardExpiry() {
+        if (!stdWarningEl) return;
+        const refDate = (startDateEl && startDateEl.value) ? startDateEl.value : new Date().toISOString().slice(0, 10);
+        const expired = [];
+        document.querySelectorAll('input[name="reference_standards"]:checked').forEach(function (cb) {
+            const info = stdExpiryMap[cb.value];
+            if (info && info.expiry_date && info.expiry_date < refDate) {
+                expired.push(`${info.identifier} (expired ${info.expiry_date})`);
+            }
+        });
+        if (expired.length > 0) {
+            stdWarningEl.textContent = `Warning: Selected reference weight(s) expired before test date (${refDate}): ${expired.join(", ")}.`;
+            stdWarningEl.classList.remove("d-none");
+        } else {
+            stdWarningEl.classList.add("d-none");
+            stdWarningEl.textContent = "";
+        }
+    }
+
     instSelect?.addEventListener("change", refreshInstrument);
     modeSelect?.addEventListener("change", refreshInstrument);
+    startDateEl?.addEventListener("change", checkStandardExpiry);
+    document.querySelectorAll('input[name="reference_standards"]').forEach(function (cb) {
+        cb.addEventListener("change", checkStandardExpiry);
+    });
     refreshInstrument();
+    checkStandardExpiry();
 })();
 </script>
 {% endblock %}

@@ -9,8 +9,11 @@
 <form method="post" id="wizard-sensitivity-form">
     {% csrf_token %}
     <div class="card mb-4">
-        <div class="card-header">
-            Sensitivity Test (OIML R 76-1 Clause 6.1 / A.4.9 — Non-self-indicating only)
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="fw-semibold">
+                Sensitivity Test (OIML R 76-1 Clause 6.1 / A.4.9 — Non-self-indicating only)
+            </span>
+            <span class="nawi-badge nawi-badge-muted" id="sens-progress">0 of 0 loads entered</span>
         </div>
         <div class="card-body">
             <p class="small text-muted">
@@ -18,19 +21,19 @@
                 the permanent equilibrium midpoint displacement in mm.
             </p>
             {{ formset.management_form }}
-            <div class="table-responsive">
-                <table class="table table-sm align-middle">
+            <div class="table-sticky-wrap">
+                <table class="table table-sm table-sticky align-middle mb-0">
                     <thead>
                         <tr>
-                            <th>Base Load L</th>
-                            <th>Extra Load (MPE)</th>
-                            <th>Midpoint Before (mm)</th>
-                            <th>Midpoint After (mm)</th>
-                            <th>Min Required (mm)</th>
-                            <th>Displacement (mm)</th>
-                            <th>MPE Limit</th>
-                            <th>Verdict</th>
-                            <th>Del</th>
+                            <th scope="col" class="num-cell">Base Load L ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">Extra Load (MPE) ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">Midpoint Before (mm)</th>
+                            <th scope="col" class="num-cell">Midpoint After (mm)</th>
+                            <th scope="col" class="num-cell">Min Required (mm)</th>
+                            <th scope="col" class="num-cell">Displacement (mm)</th>
+                            <th scope="col" class="num-cell">MPE Limit</th>
+                            <th scope="col">Verdict</th>
+                            <th scope="col" class="text-center">Del</th>
                         </tr>
                     </thead>
                     <tbody id="sens-tbody">
@@ -42,21 +45,24 @@
                             <td>{{ f.midpoint_before_mm }}</td>
                             <td>{{ f.midpoint_after_mm }}</td>
                             <td>{{ f.min_required_mm }}</td>
-                            <td class="live-disp font-monospace">-</td>
-                            <td class="live-mpe font-monospace">-</td>
+                            <td class="live-disp num-cell">-</td>
+                            <td class="live-mpe num-cell">-</td>
                             <td class="live-status">-</td>
-                            <td>{{ f.DELETE }}</td>
+                            <td class="text-center">
+                                <span class="d-none">{{ f.DELETE }}</span>
+                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" data-remove-row aria-label="Remove sensitivity row">&times;</button>
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-            <button type="button" id="add-sens-row" class="btn btn-sm btn-outline-secondary">+ Add Base Load</button>
+            <button type="button" id="add-sens-row" class="btn btn-sm btn-outline-secondary mt-2">+ Add Base Load</button>
         </div>
     </div>
 
-    <div class="d-flex justify-content-between">
-        <a href="{% url 'tests:wizard_step6' report.pk %}" class="btn btn-outline-secondary">Back to Step 6</a>
+    <div class="sticky-action-bar d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <button type="submit" name="action" value="prev" class="btn btn-outline-secondary">Save &amp; Previous</button>
         <div class="d-flex gap-2">
             <button type="submit" name="action" value="save_stay" class="btn btn-outline-primary">Save</button>
             <button type="submit" name="action" value="next" class="btn btn-primary">Save &amp; Review Session (Step 7)</button>
@@ -72,10 +78,13 @@
         <td>{{ formset.empty_form.midpoint_before_mm }}</td>
         <td>{{ formset.empty_form.midpoint_after_mm }}</td>
         <td>{{ formset.empty_form.min_required_mm }}</td>
-        <td class="live-disp font-monospace">-</td>
-        <td class="live-mpe font-monospace">-</td>
+        <td class="live-disp num-cell">-</td>
+        <td class="live-mpe num-cell">-</td>
         <td class="live-status">-</td>
-        <td>{{ formset.empty_form.DELETE }}</td>
+        <td class="text-center">
+            <span class="d-none">{{ formset.empty_form.DELETE }}</span>
+            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" data-remove-row aria-label="Remove sensitivity row">&times;</button>
+        </td>
     </tr>
 </template>
 
@@ -83,8 +92,13 @@
 <script>
 (function () {
     const formEl = document.getElementById("wizard-sensitivity-form");
+    function activeRows() {
+        return Array.from(document.querySelectorAll("#sens-tbody tr.sens-row")).filter(
+            (tr) => !window.isWizardRowDeleted(tr)
+        );
+    }
     function collect() {
-        const rows = Array.from(document.querySelectorAll("#sens-tbody tr.sens-row")).map((tr) => ({
+        const rows = activeRows().map((tr) => ({
             base_load_L: tr.querySelector("[name$='-base_load_L']")?.value,
             extra_load_mpe: tr.querySelector("[name$='-extra_load_mpe']")?.value,
             midpoint_before_mm: tr.querySelector("[name$='-midpoint_before_mm']")?.value,
@@ -94,17 +108,22 @@
         return { rows };
     }
     function render(data, badgeHtml) {
-        const trs = document.querySelectorAll("#sens-tbody tr.sens-row");
+        const trs = activeRows();
         (data.rows || []).forEach((r, idx) => {
             const tr = trs[idx];
             if (!tr) return;
             tr.querySelector(".live-disp").textContent = r.displacement_mm ?? "-";
             tr.querySelector(".live-mpe").textContent = r.mpe_limit ?? "-";
             tr.querySelector(".live-status").innerHTML = badgeHtml(r.status);
+            window.applyRowVerdict(tr, r.status);
         });
     }
+    const updateProg = window.bindProgressCounter("sens-tbody", "sens-progress", "[name$='-midpoint_after_mm']", "loads");
     const trigger = window.bindLivePreview(formEl, "{{ preview_url }}", collect, render);
-    window.initDynamicFormset("sens", "sens-tbody", "sens-empty-row", "add-sens-row", trigger);
+    window.initDynamicFormset("sens", "sens-tbody", "sens-empty-row", "add-sens-row", function () {
+        updateProg();
+        if (trigger) trigger();
+    });
 })();
 </script>
 {% endblock %}

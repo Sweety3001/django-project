@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.views import View
 from django.views.generic import CreateView, UpdateView
 
-from apps.core.models import Direction
+from apps.core.models import Direction, VerdictStatus
 from apps.core.permissions import (
     ReportCreateMixin,
     ReportEditMixin,
@@ -27,8 +27,9 @@ from apps.core.permissions import (
 from apps.core.views import FormFeedbackMixin
 from apps.instruments.models import Instrument
 from apps.reports.forms import TestReportForm
-from apps.reports.models import TestReport, ensure_report_verdicts
+from apps.reports.models import TestReport, TestVerdict, ensure_report_verdicts
 from apps.reports.views import get_submit_block_reason, sync_report_standards
+from apps.standards.models import ReferenceStandard
 from apps.tests.forms import (
     DiscriminationTestForm,
     EccentricityTestForm,
@@ -80,6 +81,16 @@ from oiml.loads import propose_weighing_schedule
 from oiml.mpe import VerificationStage, mpe
 
 
+def _combine_verdicts(*statuses: str) -> str:
+    if any(s == VerdictStatus.FAIL for s in statuses):
+        return VerdictStatus.FAIL
+    if any(s == VerdictStatus.INCOMPLETE for s in statuses):
+        return VerdictStatus.INCOMPLETE
+    if statuses and all(s == VerdictStatus.NA for s in statuses):
+        return VerdictStatus.NA
+    return VerdictStatus.PASS if statuses else VerdictStatus.INCOMPLETE
+
+
 def _wizard_steps_meta(report: TestReport | None, current_step: int | str) -> list[dict]:
     steps: list[tuple[int | str, str, str]] = [
         (1, "1. Instrument & Conditions", "tests:wizard_step1_edit"),
@@ -92,10 +103,46 @@ def _wizard_steps_meta(report: TestReport | None, current_step: int | str) -> li
     if report is not None and report.instrument.indication_type == Instrument.IndicationType.NON_SELF:
         steps.append(("6b", "6b. Sensitivity", "tests:wizard_sensitivity"))
     steps.append((7, "7. Review & Submit", "tests:wizard_step7"))
+
+    verdict_map: dict[str, str] = {}
+    if report is not None:
+        verdict_map = {v.test_code: v.status for v in report.verdicts.all()}
+
     items = []
     for num, label, url_name in steps:
         url = reverse(url_name, kwargs={"report_id": report.pk}) if report else None
-        items.append({"num": num, "label": label, "url": url, "active": num == current_step})
+        if report is None:
+            status = VerdictStatus.INCOMPLETE
+        elif num == 1:
+            status = VerdictStatus.PASS
+        elif num == 2:
+            status = _combine_verdicts(
+                verdict_map.get(TestVerdict.TestCode.ZERO_SETTING, VerdictStatus.INCOMPLETE),
+                verdict_map.get(TestVerdict.TestCode.TARE, VerdictStatus.INCOMPLETE),
+            )
+        elif num == 3:
+            status = verdict_map.get(TestVerdict.TestCode.WEIGHING, VerdictStatus.INCOMPLETE)
+        elif num == 4:
+            status = verdict_map.get(TestVerdict.TestCode.ECCENTRICITY, VerdictStatus.INCOMPLETE)
+        elif num == 5:
+            status = verdict_map.get(TestVerdict.TestCode.REPEATABILITY, VerdictStatus.INCOMPLETE)
+        elif num == 6:
+            status = verdict_map.get(TestVerdict.TestCode.DISCRIMINATION, VerdictStatus.INCOMPLETE)
+        elif num == "6b":
+            status = verdict_map.get(TestVerdict.TestCode.SENSITIVITY, VerdictStatus.INCOMPLETE)
+        else:
+            status = report.overall_verdict
+
+        items.append(
+            {
+                "num": num,
+                "label": label,
+                "url": url,
+                "active": num == current_step,
+                "status": status,
+                "is_complete": status in (VerdictStatus.PASS, VerdictStatus.NA),
+            }
+        )
     return items
 
 
@@ -152,6 +199,12 @@ class WizardStep1CreateView(FormFeedbackMixin, ReportCreateMixin, CreateView):
         ctx = super().get_context_data(**kwargs)
         ctx["wizard_steps"] = _wizard_steps_meta(None, 1)
         ctx["current_step"] = 1
+        ctx["standards_expiry_json"] = json.dumps(
+            {
+                str(s.pk): {"identifier": s.identifier, "expiry_date": s.expiry_date.isoformat()}
+                for s in ReferenceStandard.objects.filter(is_active=True)
+            }
+        )
         return ctx
 
     def form_valid(self, form):
@@ -186,6 +239,12 @@ class WizardStep1UpdateView(FormFeedbackMixin, ReportEditMixin, UpdateView):
         ctx["report"] = self.object
         ctx["wizard_steps"] = _wizard_steps_meta(self.object, 1)
         ctx["current_step"] = 1
+        ctx["standards_expiry_json"] = json.dumps(
+            {
+                str(s.pk): {"identifier": s.identifier, "expiry_date": s.expiry_date.isoformat()}
+                for s in ReferenceStandard.objects.filter(is_active=True)
+            }
+        )
         return ctx
 
     def form_valid(self, form):
@@ -300,10 +359,12 @@ class WizardStep2ZeroTareView(_EditableReportWizardMixin, View):
                     }
                 evaluate_and_save_zero_and_tare(self.report, zero_test, tare_test, tare_setting_input)
 
-            if request.POST.get("action") == "save_stay":
-                messages.success(request, "Zero & tare results saved.")
-                return redirect("tests:wizard_step2", report_id=self.report.pk)
+            action = request.POST.get("action")
             messages.success(request, "Zero & tare results saved.")
+            if action == "prev":
+                return redirect("tests:wizard_step1_edit", report_id=self.report.pk)
+            if action == "save_stay":
+                return redirect("tests:wizard_step2", report_id=self.report.pk)
             return redirect("tests:wizard_step3", report_id=self.report.pk)
 
         messages.error(request, "Please fix the highlighted fields.")
@@ -394,10 +455,12 @@ class WizardStep3WeighingView(_EditableReportWizardMixin, View):
                 form.save()
                 formset.save()
                 evaluate_and_save_weighing(self.report, weighing_test)
-            if request.POST.get("action") == "save_stay":
-                messages.success(request, "Weighing results saved.")
-                return redirect("tests:wizard_step3", report_id=self.report.pk)
+            action = request.POST.get("action")
             messages.success(request, "Weighing results saved.")
+            if action == "prev":
+                return redirect("tests:wizard_step2", report_id=self.report.pk)
+            if action == "save_stay":
+                return redirect("tests:wizard_step3", report_id=self.report.pk)
             return redirect("tests:wizard_step4", report_id=self.report.pk)
 
         messages.error(request, "Please fix the highlighted fields.")
@@ -481,10 +544,12 @@ class WizardStep4EccentricityView(_EditableReportWizardMixin, View):
                 form.save()
                 formset.save()
                 evaluate_and_save_eccentricity(self.report, ecc_test)
-            if request.POST.get("action") == "save_stay":
-                messages.success(request, "Eccentricity results saved.")
-                return redirect("tests:wizard_step4", report_id=self.report.pk)
+            action = request.POST.get("action")
             messages.success(request, "Eccentricity results saved.")
+            if action == "prev":
+                return redirect("tests:wizard_step3", report_id=self.report.pk)
+            if action == "save_stay":
+                return redirect("tests:wizard_step4", report_id=self.report.pk)
             return redirect("tests:wizard_step5", report_id=self.report.pk)
 
         messages.error(request, "Please fix the highlighted fields.")
@@ -556,10 +621,12 @@ class WizardStep5RepeatabilityView(_EditableReportWizardMixin, View):
             with transaction.atomic():
                 formset.save()
                 evaluate_and_save_repeatability(self.report, rep_test)
-            if request.POST.get("action") == "save_stay":
-                messages.success(request, "Repeatability results saved.")
-                return redirect("tests:wizard_step5", report_id=self.report.pk)
+            action = request.POST.get("action")
             messages.success(request, "Repeatability results saved.")
+            if action == "prev":
+                return redirect("tests:wizard_step4", report_id=self.report.pk)
+            if action == "save_stay":
+                return redirect("tests:wizard_step5", report_id=self.report.pk)
             return redirect("tests:wizard_step6", report_id=self.report.pk)
 
         messages.error(request, "Please fix the highlighted fields.")
@@ -645,7 +712,10 @@ class WizardStep6DiscriminationView(_EditableReportWizardMixin, View):
                 formset.save()
                 evaluate_and_save_discrimination(self.report, disc_test)
             messages.success(request, "Discrimination results saved.")
-            if request.POST.get("action") == "save_stay":
+            action = request.POST.get("action")
+            if action == "prev":
+                return redirect("tests:wizard_step5", report_id=self.report.pk)
+            if action == "save_stay":
                 return redirect("tests:wizard_step6", report_id=self.report.pk)
             if self.report.instrument.indication_type == Instrument.IndicationType.NON_SELF:
                 return redirect("tests:wizard_sensitivity", report_id=self.report.pk)
@@ -734,7 +804,10 @@ class WizardStepSensitivityView(_EditableReportWizardMixin, View):
                 formset.save()
                 evaluate_and_save_sensitivity(self.report, sens_test)
             messages.success(request, "Sensitivity results saved.")
-            if request.POST.get("action") == "save_stay":
+            action = request.POST.get("action")
+            if action == "prev":
+                return redirect("tests:wizard_step6", report_id=self.report.pk)
+            if action == "save_stay":
                 return redirect("tests:wizard_sensitivity", report_id=self.report.pk)
             return redirect("tests:wizard_step7", report_id=self.report.pk)
 
@@ -770,6 +843,16 @@ class WizardStep7ReviewView(_EditableReportWizardMixin, View):
         ctx.update(
             {
                 "verdicts": verdicts,
+                "incomplete_verdicts": [
+                    v for v in verdicts if v.is_applicable and v.status == VerdictStatus.INCOMPLETE
+                ],
+                "failed_verdicts": [
+                    v for v in verdicts if v.is_applicable and v.status == VerdictStatus.FAIL
+                ],
+                "passed_verdicts": [
+                    v for v in verdicts if v.is_applicable and v.status == VerdictStatus.PASS
+                ],
+                "na_verdicts": [v for v in verdicts if not v.is_applicable or v.status == VerdictStatus.NA],
                 "standard_links": standard_links,
                 "expired_standards": expired_standards,
                 "zero_test": getattr(self.report, "zero_setting_test", None),

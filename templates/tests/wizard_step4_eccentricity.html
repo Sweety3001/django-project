@@ -9,19 +9,30 @@
 <form method="post" id="wizard-step4-form">
     {% csrf_token %}
     <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <span>Eccentricity Test (Clause A.4.7 — Recommended 1/3 Max ≈ {{ recommended_load }} {{ instrument.unit }})</span>
-            <span id="ecc-summary" class="small">Verdict: -</span>
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="fw-semibold">Eccentricity Test (Clause A.4.7 — Recommended 1/3 Max ≈ {{ recommended_load }} {{ instrument.unit }})</span>
+            <div class="d-flex align-items-center gap-2">
+                <span class="nawi-badge nawi-badge-muted" id="ecc-progress">0 of 0 positions entered</span>
+                <span id="ecc-summary" class="small">Verdict: -</span>
+            </div>
         </div>
         <div class="card-body">
             {{ form|crispy }}
             {{ formset.management_form }}
-            <div class="table-responsive mt-3">
-                <table class="table table-sm align-middle">
+            <div class="table-sticky-wrap mt-3">
+                <table class="table table-sm table-sticky align-middle mb-0">
                     <thead>
                         <tr>
-                            <th>Code</th><th>Position</th><th>Load L</th><th>Indication I</th><th>ΔL</th>
-                            <th>Raw E</th><th>Corrected Ec</th><th>MPE (±)</th><th>Verdict</th><th>Del</th>
+                            <th scope="col">Code</th>
+                            <th scope="col">Position</th>
+                            <th scope="col" class="num-cell">Load L ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">Indication I ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">ΔL ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">Raw E ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">Ec ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">MPE (± {{ instrument.unit }})</th>
+                            <th scope="col">Verdict</th>
+                            <th scope="col" class="text-center">Del</th>
                         </tr>
                     </thead>
                     <tbody id="ecc-tbody">
@@ -33,25 +44,28 @@
                             <td>{{ f.load_L }}</td>
                             <td>{{ f.indication_I }}</td>
                             <td>{{ f.delta_L }}</td>
-                            <td class="live-e font-monospace">-</td>
-                            <td class="live-ec font-monospace">-</td>
-                            <td class="live-mpe font-monospace">-</td>
+                            <td class="live-e num-cell">-</td>
+                            <td class="live-ec num-cell">-</td>
+                            <td class="live-mpe num-cell">-</td>
                             <td class="live-status">-</td>
-                            <td>{{ f.DELETE }}</td>
+                            <td class="text-center">
+                                <span class="d-none">{{ f.DELETE }}</span>
+                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" data-remove-row aria-label="Remove eccentricity row">&times;</button>
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-            <button type="button" id="add-ecc-row" class="btn btn-sm btn-outline-secondary">+ Add Position</button>
+            <button type="button" id="add-ecc-row" class="btn btn-sm btn-outline-secondary mt-2">+ Add Position</button>
         </div>
     </div>
 
-    <div class="d-flex justify-content-between">
-        <a href="{% url 'tests:wizard_step3' report.pk %}" class="btn btn-outline-secondary">Back to Step 3</a>
+    <div class="sticky-action-bar d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <button type="submit" name="action" value="prev" class="btn btn-outline-secondary">Save &amp; Previous</button>
         <div class="d-flex gap-2">
             <button type="submit" name="action" value="save_stay" class="btn btn-outline-primary">Save</button>
-            <button type="submit" name="action" value="next" class="btn btn-primary">Save & Continue to Step 5</button>
+            <button type="submit" name="action" value="next" class="btn btn-primary">Save &amp; Continue to Step 5</button>
         </div>
     </div>
 </form>
@@ -64,11 +78,14 @@
         <td>{{ formset.empty_form.load_L }}</td>
         <td>{{ formset.empty_form.indication_I }}</td>
         <td>{{ formset.empty_form.delta_L }}</td>
-        <td class="live-e font-monospace">-</td>
-        <td class="live-ec font-monospace">-</td>
-        <td class="live-mpe font-monospace">-</td>
+        <td class="live-e num-cell">-</td>
+        <td class="live-ec num-cell">-</td>
+        <td class="live-mpe num-cell">-</td>
         <td class="live-status">-</td>
-        <td>{{ formset.empty_form.DELETE }}</td>
+        <td class="text-center">
+            <span class="d-none">{{ formset.empty_form.DELETE }}</span>
+            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" data-remove-row aria-label="Remove eccentricity row">&times;</button>
+        </td>
     </tr>
 </template>
 
@@ -76,9 +93,14 @@
 <script>
 (function () {
     const formEl = document.getElementById("wizard-step4-form");
+    function activeRows() {
+        return Array.from(document.querySelectorAll("#ecc-tbody tr.ecc-row")).filter(
+            (tr) => !window.isWizardRowDeleted(tr)
+        );
+    }
     function collect() {
         const initial_zero_E0 = document.getElementById("id_hdr-initial_zero_E0")?.value || "0";
-        const rows = Array.from(document.querySelectorAll("#ecc-tbody tr.ecc-row")).map((tr) => ({
+        const rows = activeRows().map((tr) => ({
             load_L: tr.querySelector("[name$='-load_L']")?.value,
             indication_I: tr.querySelector("[name$='-indication_I']")?.value,
             delta_L: tr.querySelector("[name$='-delta_L']")?.value,
@@ -86,7 +108,7 @@
         return { initial_zero_E0, rows };
     }
     function render(data, badgeHtml) {
-        const trs = document.querySelectorAll("#ecc-tbody tr.ecc-row");
+        const trs = activeRows();
         (data.rows || []).forEach((r, idx) => {
             const tr = trs[idx];
             if (!tr) return;
@@ -94,13 +116,18 @@
             tr.querySelector(".live-ec").textContent = r.net_error ?? "-";
             tr.querySelector(".live-mpe").textContent = r.mpe_limit ?? "-";
             tr.querySelector(".live-status").innerHTML = badgeHtml(r.status);
+            window.applyRowVerdict(tr, r.status);
         });
         const s = data.summary || {};
         document.getElementById("ecc-summary").innerHTML =
-            `Max |E|: <strong>${s.max_abs_error ?? "-"}</strong> | ${badgeHtml(s.verdict)}`;
+            `Max |E|: <strong class="font-monospace">${s.max_abs_error ?? "-"}</strong> | ${badgeHtml(s.verdict)}`;
     }
+    const updateProg = window.bindProgressCounter("ecc-tbody", "ecc-progress", "[name$='-indication_I']", "positions");
     const trigger = window.bindLivePreview(formEl, "{{ preview_url }}", collect, render);
-    window.initDynamicFormset("ecc", "ecc-tbody", "ecc-empty-row", "add-ecc-row", trigger);
+    window.initDynamicFormset("ecc", "ecc-tbody", "ecc-empty-row", "add-ecc-row", function () {
+        updateProg();
+        if (trigger) trigger();
+    });
 })();
 </script>
 {% endblock %}

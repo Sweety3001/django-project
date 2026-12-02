@@ -313,6 +313,66 @@ class TestBaseLayoutAndFeedbackMessages:
         assert bad_rep.status_code == 200
         assert "is-invalid" in bad_rep.content.decode()
 
+    def test_wizard_ux_stepper_units_prev_action_and_step7_submit_gate(self, client, ui_env):
+        client.force_login(ui_env["tester"])
+
+        # Step 1 includes expired standard live checker
+        s1_html = client.get(reverse("tests:wizard_start")).content.decode()
+        assert "std-expiry-warning" in s1_html
+
+        report = report_models.TestReport.objects.create(
+            organization=ui_env["org"],
+            applicant=ui_env["applicant"],
+            instrument=ui_env["inst"],
+            tester=ui_env["tester"],
+            evaluation_mode=EvaluationMode.INITIAL,
+            report_no="NAWI/2026/WIZ-UI",
+            test_start_date=date(2026, 12, 1),
+        )
+
+        # Step 3 renders stepper dots, units in column headers, sticky action bar, progress counter
+        s3_html = client.get(reverse("tests:wizard_step3", args=[report.pk])).content.decode()
+        assert "wizard-stepper" in s3_html
+        assert "step-dot-" in s3_html
+        assert "Load L (kg)" in s3_html
+        assert "sticky-action-bar" in s3_html
+        assert 'id="weighing-progress"' in s3_html
+        assert "Save &amp; Previous" in s3_html
+
+        # POST action="prev" on Step 3 saves weighing data and redirects back to Step 2
+        prev_resp = client.post(
+            reverse("tests:wizard_step3", args=[report.pk]),
+            {
+                "action": "prev",
+                "hdr-ambient_temp_c": "21.0",
+                "hdr-initial_zero_E0": "0.00",
+                "weighing-TOTAL_FORMS": "1",
+                "weighing-INITIAL_FORMS": "0",
+                "weighing-MIN_NUM_FORMS": "0",
+                "weighing-MAX_NUM_FORMS": "1000",
+                "weighing-0-step_order": "1",
+                "weighing-0-direction": "ASC",
+                "weighing-0-load_L": "50.00",
+                "weighing-0-indication_I": "50.00",
+            },
+        )
+        assert prev_resp.status_code == 302
+        assert reverse("tests:wizard_step2", args=[report.pk]) in prev_resp.url
+        assert report.weighing_test.rows.count() == 1
+
+        # Step 7 shows missing tests callout & disabled submit when incomplete
+        s7_incomplete = client.get(reverse("tests:wizard_step7", args=[report.pk])).content.decode()
+        assert "Incomplete Required Tests" in s7_incomplete
+        assert 'type="submit" class="btn btn-success" disabled' in s7_incomplete
+
+        # Once all applicable verdicts are complete, Submit is enabled
+        report.verdicts.filter(is_applicable=True).update(status=VerdictStatus.PASS)
+        update_overall_report_verdict(report)
+        s7_complete = client.get(reverse("tests:wizard_step7", args=[report.pk])).content.decode()
+        assert "Incomplete Required Tests" not in s7_complete
+        assert 'type="submit" class="btn btn-success">Submit Session for Review</button>' in s7_complete
+
+
 
 
 

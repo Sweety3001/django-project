@@ -9,19 +9,28 @@
 <form method="post" id="wizard-step6-form">
     {% csrf_token %}
     <div class="card mb-4">
-        <div class="card-header">
-            Discrimination Test (Clause 3.8 / A.4.8 — Mode: <strong>{{ indication_type }}</strong>)
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="fw-semibold">
+                Discrimination Test (Clause 3.8 / A.4.8 — Mode: <strong>{{ indication_type }}</strong>)
+            </span>
+            <span class="nawi-badge nawi-badge-muted" id="disc-progress">0 of 0 loads entered</span>
         </div>
         <div class="card-body">
             {{ formset.management_form }}
-            <div class="table-responsive">
-                <table class="table table-sm align-middle">
+            <div class="table-sticky-wrap">
+                <table class="table table-sm table-sticky align-middle mb-0">
                     <thead>
                         <tr>
-                            <th>Base Load L</th><th>Extra Load</th>
-                            <th>Before I</th><th>After I</th>
-                            <th>Disp. (mm)</th><th>Full MPE Disp. (mm)</th>
-                            <th>Observed Change</th><th>MPE</th><th>Verdict</th><th>Del</th>
+                            <th scope="col" class="num-cell">Base Load L ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">Extra Load ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">Before I ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">After I ({{ instrument.unit }})</th>
+                            <th scope="col" class="num-cell">Disp. (mm)</th>
+                            <th scope="col" class="num-cell">Full MPE Disp. (mm)</th>
+                            <th scope="col" class="num-cell">Observed Change</th>
+                            <th scope="col" class="num-cell">MPE</th>
+                            <th scope="col">Verdict</th>
+                            <th scope="col" class="text-center">Del</th>
                         </tr>
                     </thead>
                     <tbody id="disc-tbody">
@@ -34,24 +43,27 @@
                             <td>{{ f.indication_after_I }}</td>
                             <td>{{ f.displacement_mm }}</td>
                             <td>{{ f.full_mpe_displacement_mm }}</td>
-                            <td class="live-change font-monospace">-</td>
-                            <td class="live-mpe font-monospace">-</td>
+                            <td class="live-change num-cell">-</td>
+                            <td class="live-mpe num-cell">-</td>
                             <td class="live-status">-</td>
-                            <td>{{ f.DELETE }}</td>
+                            <td class="text-center">
+                                <span class="d-none">{{ f.DELETE }}</span>
+                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" data-remove-row aria-label="Remove discrimination row">&times;</button>
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-            <button type="button" id="add-disc-row" class="btn btn-sm btn-outline-secondary">+ Add Base Load</button>
+            <button type="button" id="add-disc-row" class="btn btn-sm btn-outline-secondary mt-2">+ Add Base Load</button>
         </div>
     </div>
 
-    <div class="d-flex justify-content-between">
-        <a href="{% url 'tests:wizard_step5' report.pk %}" class="btn btn-outline-secondary">Back to Step 5</a>
+    <div class="sticky-action-bar d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <button type="submit" name="action" value="prev" class="btn btn-outline-secondary">Save &amp; Previous</button>
         <div class="d-flex gap-2">
             <button type="submit" name="action" value="save_stay" class="btn btn-outline-primary">Save</button>
-            <button type="submit" name="action" value="next" class="btn btn-primary">Save & Review Session (Step 7)</button>
+            <button type="submit" name="action" value="next" class="btn btn-primary">Save &amp; Continue</button>
         </div>
     </div>
 </form>
@@ -65,10 +77,13 @@
         <td>{{ formset.empty_form.indication_after_I }}</td>
         <td>{{ formset.empty_form.displacement_mm }}</td>
         <td>{{ formset.empty_form.full_mpe_displacement_mm }}</td>
-        <td class="live-change font-monospace">-</td>
-        <td class="live-mpe font-monospace">-</td>
+        <td class="live-change num-cell">-</td>
+        <td class="live-mpe num-cell">-</td>
         <td class="live-status">-</td>
-        <td>{{ formset.empty_form.DELETE }}</td>
+        <td class="text-center">
+            <span class="d-none">{{ formset.empty_form.DELETE }}</span>
+            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" data-remove-row aria-label="Remove discrimination row">&times;</button>
+        </td>
     </tr>
 </template>
 
@@ -76,8 +91,13 @@
 <script>
 (function () {
     const formEl = document.getElementById("wizard-step6-form");
+    function activeRows() {
+        return Array.from(document.querySelectorAll("#disc-tbody tr.disc-row")).filter(
+            (tr) => !window.isWizardRowDeleted(tr)
+        );
+    }
     function collect() {
-        const rows = Array.from(document.querySelectorAll("#disc-tbody tr.disc-row")).map((tr) => ({
+        const rows = activeRows().map((tr) => ({
             base_load_L: tr.querySelector("[name$='-base_load_L']")?.value,
             extra_load_added: tr.querySelector("[name$='-extra_load_added']")?.value,
             indication_before_I: tr.querySelector("[name$='-indication_before_I']")?.value || null,
@@ -88,17 +108,22 @@
         return { rows };
     }
     function render(data, badgeHtml) {
-        const trs = document.querySelectorAll("#disc-tbody tr.disc-row");
+        const trs = activeRows();
         (data.rows || []).forEach((r, idx) => {
             const tr = trs[idx];
             if (!tr) return;
             tr.querySelector(".live-change").textContent = r.observed_change ?? "-";
             tr.querySelector(".live-mpe").textContent = r.mpe_limit ?? "-";
             tr.querySelector(".live-status").innerHTML = badgeHtml(r.status);
+            window.applyRowVerdict(tr, r.status);
         });
     }
+    const updateProg = window.bindProgressCounter("disc-tbody", "disc-progress", "[name$='-extra_load_added']", "loads");
     const trigger = window.bindLivePreview(formEl, "{{ preview_url }}", collect, render);
-    window.initDynamicFormset("disc", "disc-tbody", "disc-empty-row", "add-disc-row", trigger);
+    window.initDynamicFormset("disc", "disc-tbody", "disc-empty-row", "add-disc-row", function () {
+        updateProg();
+        if (trigger) trigger();
+    });
 })();
 </script>
 {% endblock %}
