@@ -3,19 +3,30 @@
 
 {% block title %}{{ report.report_no }} | OIML R 76-2{% endblock %}
 
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'reports:list' %}">Reports</a></li>
+<li class="breadcrumb-item active" aria-current="page">{{ report.report_no }}</li>
+{% endblock %}
+
 {% block page_header %}
-<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+<div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
     <div>
         <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
             <h1 class="h3 mb-0">{{ report.report_no }} (Rev {{ report.revision }})</h1>
             {% status_badge report.status report.get_status_display %}
             {% verdict_badge report.overall_verdict %}
         </div>
-        <p class="text-muted mb-0">{{ report.instrument }} — {{ report.applicant }}</p>
+        <p class="text-muted mb-0 small">{{ report.instrument }} &mdash; {{ report.applicant }}</p>
     </div>
-    <div class="small text-muted text-md-end">
-        <div>{{ report.organization.name }}</div>
-        <div>Test Date: {{ report.test_start_date }}{% if report.test_end_date %} to {{ report.test_end_date }}{% endif %}</div>
+    <div class="d-flex flex-wrap gap-2 no-print">
+        <a href="{% url 'reports:list' %}" class="btn btn-outline-secondary btn-sm">Back to Reports</a>
+        {% if perms.reports.view_testreport and report.final_pdf %}
+        <a href="{% url 'reports:download_pdf' report.pk %}" class="btn btn-primary btn-sm">Download PDF</a>
+        {% elif perms.reports.change_testreport and can_edit_report %}
+            {% if report.status == 'DRAFT' or report.status == 'CHANGES_REQUESTED' %}
+            <a href="{% url 'tests:wizard_step2' report.pk %}" class="btn btn-primary btn-sm">Open Wizard</a>
+            {% endif %}
+        {% endif %}
     </div>
 </div>
 {% endblock %}

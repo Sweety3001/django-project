@@ -3,8 +3,22 @@
 
 {% block title %}Edit {{ object.name }} | OIML R 76-2{% endblock %}
 
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'accounts:organization_list' %}">Organizations</a></li>
+<li class="breadcrumb-item active" aria-current="page">{{ object.name }}</li>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+        <h1 class="h3 mb-1">Edit Organization: {{ object.name }}</h1>
+        <p class="text-muted mb-0 small">Accreditation reference, laboratory address, and PDF logo.</p>
+    </div>
+    <a href="{% url 'accounts:organization_list' %}" class="btn btn-outline-secondary btn-sm">Back to Organizations</a>
+</div>
+{% endblock %}
+
 {% block content %}
-<h1 class="h3 mb-3">Edit Organization: {{ object.name }}</h1>
 <div class="card p-4">
     <form method="post" enctype="multipart/form-data">
         {% csrf_token %}

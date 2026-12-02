@@ -55,9 +55,16 @@ class TestBaseLayoutAndFeedbackMessages:
         html = resp.content.decode()
         assert "/static/vendor/bootstrap/bootstrap.min.css" in html
         assert "/static/vendor/bootstrap/bootstrap.bundle.min.js" in html
+        assert "/static/css/theme.css" in html
         assert "/static/css/app.css" in html
         assert "cdn.jsdelivr.net" not in html
-        assert 'class="navbar-toggler"' in html
+        assert 'data-bs-target="#appSidebar"' in html
+        assert 'id="sidebarCollapseBtn"' in html
+        assert 'id="globalSearchInput"' in html
+        assert 'id="themeToggleBtn"' in html
+        assert 'id="shortcutsHelpBtn"' in html
+        assert "nawi-breadcrumbs" in html
+        assert "Master data" in html
         assert "Skip to main content" in html
         assert "OIML R 76-1" in html
         assert "Usha T" in html

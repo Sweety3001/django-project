@@ -3,8 +3,23 @@
 
 {% block title %}{% if object %}Edit {{ object.serial_no }}{% else %}Register Instrument{% endif %} | OIML R 76-2{% endblock %}
 
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'instruments:list' %}">Instruments</a></li>
+{% if object %}<li class="breadcrumb-item"><a href="{% url 'instruments:detail' object.pk %}">{{ object.serial_no }}</a></li>{% endif %}
+<li class="breadcrumb-item active" aria-current="page">{% if object %}Edit{% else %}Register{% endif %}</li>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+        <h1 class="h3 mb-1">{% if object %}Edit Instrument: {{ object }}{% else %}Register NAWI Instrument{% endif %}</h1>
+        <p class="text-muted mb-0 small">Configure accuracy class, scale intervals, tare capacities, and operating limits.</p>
+    </div>
+    <a href="{% if object %}{% url 'instruments:detail' object.pk %}{% else %}{% url 'instruments:list' %}{% endif %}" class="btn btn-outline-secondary btn-sm">Back to {% if object %}Instrument{% else %}List{% endif %}</a>
+</div>
+{% endblock %}
+
 {% block content %}
-<h1 class="h3 mb-3">{% if object %}Edit Instrument: {{ object }}{% else %}Register NAWI Instrument{% endif %}</h1>
 
 <div class="alert alert-info small">
     <strong>OIML R 76-1 Validation:</strong> <code>n = Max / e</code>, Table 3 class limits, <code>Min</code> lower limits,

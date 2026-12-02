@@ -3,6 +3,10 @@
 
 {% block title %}Test Reports | OIML R 76-2{% endblock %}
 
+{% block breadcrumbs %}
+<li class="breadcrumb-item active" aria-current="page">Reports</li>
+{% endblock %}
+
 {% block page_actions %}
 {% if perms.reports.add_testreport %}
 <div class="d-flex flex-wrap gap-2">

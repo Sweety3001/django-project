@@ -2,13 +2,24 @@
 
 {% block title %}Reference Weights | OIML R 76-2{% endblock %}
 
-{% block content %}
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <h1 class="h3 m-0">Reference Standard Weights</h1>
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'reports:list' %}">Home</a></li>
+<li class="breadcrumb-item active" aria-current="page">Reference Weights</li>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+        <h1 class="h3 mb-1">Reference Standard Weights</h1>
+        <p class="text-muted mb-0 small">OIML R 111 traceable calibration weight sets and certificate expiry status.</p>
+    </div>
     {% if perms.standards.add_referencestandard %}
     <a href="{% url 'standards:create' %}" class="btn btn-primary">Add Reference Weight Set</a>
     {% endif %}
 </div>
+{% endblock %}
+
+{% block content %}
 
 <form method="get" class="card p-3 mb-3">
     <div class="row g-2 align-items-end">

@@ -2,19 +2,27 @@
 
 {% block title %}{{ standard.identifier }} | OIML R 76-2{% endblock %}
 
-{% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'standards:list' %}">Reference Weights</a></li>
+<li class="breadcrumb-item active" aria-current="page">{{ standard.identifier }}</li>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
     <div>
         <h1 class="h3 mb-1">{{ standard.identifier }} ({{ standard.get_weight_class_display }})</h1>
-        <p class="text-muted mb-0">{{ standard.description }}</p>
+        <p class="text-muted mb-0 small">{{ standard.description }}</p>
     </div>
     <div class="d-flex gap-2">
+        <a href="{% url 'standards:list' %}" class="btn btn-outline-secondary btn-sm">Back to List</a>
         {% if perms.standards.change_referencestandard %}
-        <a href="{% url 'standards:edit' standard.pk %}" class="btn btn-outline-primary">Edit</a>
+        <a href="{% url 'standards:edit' standard.pk %}" class="btn btn-primary btn-sm">Edit</a>
         {% endif %}
-        <a href="{% url 'standards:list' %}" class="btn btn-outline-secondary">Back to List</a>
     </div>
 </div>
+{% endblock %}
+
+{% block content %}
 
 <div class="card p-3">
     <dl class="row mb-0">

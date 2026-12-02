@@ -3,6 +3,12 @@
 
 {% block title %}Step 1: Instrument & Conditions | OIML R 76-2{% endblock %}
 
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'reports:list' %}">Reports</a></li>
+{% if report %}<li class="breadcrumb-item"><a href="{% url 'reports:detail' report.pk %}">{{ report.report_no }}</a></li>{% endif %}
+<li class="breadcrumb-item active" aria-current="page">{% if report %}Setup{% else %}New Report{% endif %}</li>
+{% endblock %}
+
 {% block content %}
 {% include "tests/_wizard_header.html" %}
 

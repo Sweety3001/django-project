@@ -3,6 +3,12 @@
 
 {% block title %}Sensitivity (Non-Self-Indicating) | OIML R 76-2{% endblock %}
 
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'reports:list' %}">Reports</a></li>
+<li class="breadcrumb-item"><a href="{% url 'reports:detail' report.pk %}">{{ report.report_no }}</a></li>
+<li class="breadcrumb-item active" aria-current="page">Sensitivity</li>
+{% endblock %}
+
 {% block content %}
 {% include "tests/_wizard_header.html" %}
 

@@ -3,8 +3,23 @@
 
 {% block title %}{% if object %}Edit {{ object.identifier }}{% else %}Add Reference Weight Set{% endif %} | OIML R 76-2{% endblock %}
 
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'standards:list' %}">Reference Weights</a></li>
+{% if object %}<li class="breadcrumb-item"><a href="{% url 'standards:detail' object.pk %}">{{ object.identifier }}</a></li>{% endif %}
+<li class="breadcrumb-item active" aria-current="page">{% if object %}Edit{% else %}Add Weight Set{% endif %}</li>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+        <h1 class="h3 mb-1">{% if object %}Edit Reference Weight Set: {{ object.identifier }}{% else %}Add Reference Weight Set{% endif %}</h1>
+        <p class="text-muted mb-0 small">Traceable certificate number, calibration date, and validity period.</p>
+    </div>
+    <a href="{% if object %}{% url 'standards:detail' object.pk %}{% else %}{% url 'standards:list' %}{% endif %}" class="btn btn-outline-secondary btn-sm">Back to List</a>
+</div>
+{% endblock %}
+
 {% block content %}
-<h1 class="h3 mb-3">{% if object %}Edit Reference Weight Set: {{ object.identifier }}{% else %}Add Reference Weight Set{% endif %}</h1>
 <div class="card p-4">
     <form method="post">
         {% csrf_token %}

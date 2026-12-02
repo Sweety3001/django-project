@@ -1,11 +1,22 @@
 {% extends "base.html" %}
 
-{% block title %}Laboratories | OIML R 76-2{% endblock %}
+{% block title %}Organizations | OIML R 76-2{% endblock %}
+
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'reports:list' %}">Home</a></li>
+<li class="breadcrumb-item active" aria-current="page">Organizations</li>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+        <h1 class="h3 mb-1">Testing Organizations</h1>
+        <p class="text-muted mb-0 small">Accredited metrology laboratories and report letterhead details.</p>
+    </div>
+</div>
+{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <h1 class="h3 m-0">Testing Organizations</h1>
-</div>
 
 <form method="get" class="card p-3 mb-3">
     <div class="row g-2 align-items-end">

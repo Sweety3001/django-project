@@ -6,85 +6,274 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}OIML R 76-2 NAWI Test Reports{% endblock %}</title>
     <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}">
+    <script>
+        (function () {
+            try {
+                var savedTheme = localStorage.getItem("nawi_theme");
+                if (savedTheme === "dark" || savedTheme === "light") {
+                    document.documentElement.setAttribute("data-theme", savedTheme);
+                }
+            } catch (_e) {}
+        })();
+    </script>
     <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'css/theme.css' %}" rel="stylesheet">
     <link href="{% static 'css/app.css' %}" rel="stylesheet">
 </head>
 <body>
+<script>
+    (function () {
+        try {
+            if (localStorage.getItem("nawi_sidebar_collapsed") === "1") {
+                document.body.classList.add("sidebar-collapsed");
+            }
+        } catch (_e) {}
+    })();
+</script>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
-<nav class="navbar navbar-expand-lg navbar-dark nawi-navbar mb-4" aria-label="Main navigation">
-    <div class="container">
-        <a class="navbar-brand fw-semibold d-flex align-items-center gap-2" href="{% url 'reports:list' %}">
-            <span>NAWI R 76-2</span>
+<div class="app-shell">
+    {% if user.is_authenticated %}
+    {% with rm=request.resolver_match %}
+    <aside id="appSidebar"
+           class="app-sidebar offcanvas-lg offcanvas-start no-print"
+           tabindex="-1"
+           aria-label="Primary navigation">
+        <div class="offcanvas-header d-lg-none border-bottom">
+            <span class="fw-bold d-flex align-items-center gap-2">
+                <span class="sidebar-brand-mark" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 3v17"/><path d="M6 21h12"/><path d="M4 7h16"/>
+                        <path d="M4 7l-2 5a2.6 2.6 0 0 0 4.8 0L4 7z"/>
+                        <path d="M20 7l-2 5a2.6 2.6 0 0 0 4.8 0L20 7z"/>
+                    </svg>
+                </span>
+                <span>NAWI R 76-2</span>
+            </span>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#appSidebar" aria-label="Close navigation"></button>
+        </div>
+
+        <a class="sidebar-brand d-none d-lg-flex" href="{% url 'reports:list' %}">
+            <span class="sidebar-brand-mark" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3v17"/><path d="M6 21h12"/><path d="M4 7h16"/>
+                    <path d="M4 7l-2 5a2.6 2.6 0 0 0 4.8 0L4 7z"/>
+                    <path d="M20 7l-2 5a2.6 2.6 0 0 0 4.8 0L20 7z"/>
+                </svg>
+            </span>
+            <span class="sidebar-brand-text">NAWI R 76-2</span>
         </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
-                aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="mainNav">
-            {% if user.is_authenticated %}
-            {% with rm=request.resolver_match %}
-            <ul class="navbar-nav me-auto gap-1 mt-2 mt-lg-0">
-                <li class="nav-item">
-                    <a class="nav-link {% if rm.namespace == 'reports' and rm.url_name != 'create' or rm.namespace == 'tests' %}active{% endif %}"
-                       {% if rm.namespace == 'reports' and rm.url_name != 'create' or rm.namespace == 'tests' %}aria-current="page"{% endif %}
-                       href="{% url 'reports:list' %}">Reports</a>
-                </li>
+
+        <nav class="sidebar-nav" aria-label="Sidebar sections">
+            <div>
+                <div class="sidebar-group-title">Work</div>
+                <a class="sidebar-link {% if rm.namespace == 'reports' and rm.url_name != 'create' or rm.namespace == 'tests' and rm.url_name != 'wizard_start' %}active{% endif %}"
+                   {% if rm.namespace == 'reports' and rm.url_name != 'create' or rm.namespace == 'tests' and rm.url_name != 'wizard_start' %}aria-current="page"{% endif %}
+                   href="{% url 'reports:list' %}"
+                   data-shortcut-reports="true"
+                   title="Reports">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                    </svg>
+                    <span class="sidebar-label">Reports</span>
+                </a>
+                {% if perms.reports.add_testreport %}
+                <a class="sidebar-link {% if rm.namespace == 'tests' and rm.url_name == 'wizard_start' or rm.namespace == 'reports' and rm.url_name == 'create' %}active{% endif %}"
+                   {% if rm.namespace == 'tests' and rm.url_name == 'wizard_start' or rm.namespace == 'reports' and rm.url_name == 'create' %}aria-current="page"{% endif %}
+                   href="{% url 'tests:wizard_start' %}"
+                   data-shortcut-new="true"
+                   title="New Report">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/>
+                        <line x1="12" y1="8" x2="12" y2="16"/>
+                        <line x1="8" y1="12" x2="16" y2="12"/>
+                    </svg>
+                    <span class="sidebar-label">New Report</span>
+                </a>
+                {% endif %}
+            </div>
+
+            {% if perms.instruments.view_instrument or perms.instruments.view_applicant or perms.standards.view_referencestandard %}
+            <div>
+                <div class="sidebar-group-title">Master data</div>
                 {% if perms.instruments.view_instrument %}
-                <li class="nav-item">
-                    <a class="nav-link {% if rm.namespace == 'instruments' and 'applicant' not in rm.url_name %}active{% endif %}"
-                       {% if rm.namespace == 'instruments' and 'applicant' not in rm.url_name %}aria-current="page"{% endif %}
-                       href="{% url 'instruments:list' %}">Instruments</a>
-                </li>
+                <a class="sidebar-link {% if rm.namespace == 'instruments' and 'applicant' not in rm.url_name %}active{% endif %}"
+                   {% if rm.namespace == 'instruments' and 'applicant' not in rm.url_name %}aria-current="page"{% endif %}
+                   href="{% url 'instruments:list' %}"
+                   title="Instruments">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="14" rx="2"/>
+                        <path d="M7 20h10"/>
+                        <path d="M9 10h6"/>
+                    </svg>
+                    <span class="sidebar-label">Instruments</span>
+                </a>
                 {% endif %}
                 {% if perms.instruments.view_applicant %}
-                <li class="nav-item">
-                    <a class="nav-link {% if rm.namespace == 'instruments' and 'applicant' in rm.url_name %}active{% endif %}"
-                       {% if rm.namespace == 'instruments' and 'applicant' in rm.url_name %}aria-current="page"{% endif %}
-                       href="{% url 'instruments:applicant_list' %}">Applicants</a>
-                </li>
+                <a class="sidebar-link {% if rm.namespace == 'instruments' and 'applicant' in rm.url_name %}active{% endif %}"
+                   {% if rm.namespace == 'instruments' and 'applicant' in rm.url_name %}aria-current="page"{% endif %}
+                   href="{% url 'instruments:applicant_list' %}"
+                   title="Applicants">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                        <circle cx="9" cy="7" r="4"/>
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                    </svg>
+                    <span class="sidebar-label">Applicants</span>
+                </a>
                 {% endif %}
                 {% if perms.standards.view_referencestandard %}
-                <li class="nav-item">
-                    <a class="nav-link {% if rm.namespace == 'standards' %}active{% endif %}"
-                       {% if rm.namespace == 'standards' %}aria-current="page"{% endif %}
-                       href="{% url 'standards:list' %}">Reference Weights</a>
-                </li>
+                <a class="sidebar-link {% if rm.namespace == 'standards' %}active{% endif %}"
+                   {% if rm.namespace == 'standards' %}aria-current="page"{% endif %}
+                   href="{% url 'standards:list' %}"
+                   title="Reference Weights">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="5" r="2.5"/>
+                        <path d="M7 10h10l2 10H5z"/>
+                    </svg>
+                    <span class="sidebar-label">Reference Weights</span>
+                </a>
                 {% endif %}
-                {% if perms.reports.add_testreport %}
-                <li class="nav-item">
-                    <a class="nav-link {% if rm.namespace == 'reports' and rm.url_name == 'create' %}active{% endif %}"
-                       {% if rm.namespace == 'reports' and rm.url_name == 'create' %}aria-current="page"{% endif %}
-                       href="{% url 'tests:wizard_start' %}">New Session</a>
-                </li>
-                {% endif %}
+            </div>
+            {% endif %}
+
+            {% if perms.auth.view_user or perms.accounts.view_organization or user.is_superuser %}
+            <div>
+                <div class="sidebar-group-title">Administration</div>
                 {% if perms.auth.view_user or user.is_superuser %}
-                <li class="nav-item">
-                    <a class="nav-link {% if rm.namespace == 'accounts' and 'user' in rm.url_name %}active{% endif %}"
-                       {% if rm.namespace == 'accounts' and 'user' in rm.url_name %}aria-current="page"{% endif %}
-                       href="{% url 'accounts:user_list' %}">Users &amp; Roles</a>
-                </li>
+                <a class="sidebar-link {% if rm.namespace == 'accounts' and 'user' in rm.url_name %}active{% endif %}"
+                   {% if rm.namespace == 'accounts' and 'user' in rm.url_name %}aria-current="page"{% endif %}
+                   href="{% url 'accounts:user_list' %}"
+                   title="Users &amp; Roles">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    </svg>
+                    <span class="sidebar-label">Users &amp; Roles</span>
+                </a>
                 {% endif %}
-            </ul>
-            <ul class="navbar-nav ms-auto mt-2 mt-lg-0">
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle text-light d-flex align-items-center gap-2" href="#"
-                       id="userAccountDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <span>{{ user.get_full_name|default:user.username }}</span>
-                        {% if user.profile %}
-                        <span class="badge bg-light text-dark">{{ user.profile.get_role_display }}</span>
-                        {% elif user.is_superuser %}
-                        <span class="badge bg-light text-dark">Superuser</span>
+                {% if perms.accounts.view_organization or user.is_superuser %}
+                <a class="sidebar-link {% if rm.namespace == 'accounts' and 'organization' in rm.url_name %}active{% endif %}"
+                   {% if rm.namespace == 'accounts' and 'organization' in rm.url_name %}aria-current="page"{% endif %}
+                   href="{% url 'accounts:organization_list' %}"
+                   title="Organizations">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="18" height="18" rx="2"/>
+                        <path d="M9 21V9h6v12"/>
+                        <path d="M9 3v6"/>
+                        <path d="M15 3v6"/>
+                    </svg>
+                    <span class="sidebar-label">Organizations</span>
+                </a>
+                {% endif %}
+            </div>
+            {% endif %}
+        </nav>
+
+        <div class="sidebar-footer-toggle d-none d-lg-block">
+            <button type="button" id="sidebarCollapseBtn" class="btn btn-sm btn-outline-secondary w-100 d-flex align-items-center justify-content-center gap-2" aria-label="Collapse sidebar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="2"/>
+                    <line x1="9" y1="3" x2="9" y2="21"/>
+                </svg>
+                <span class="sidebar-label">Collapse</span>
+            </button>
+        </div>
+    </aside>
+    {% endwith %}
+    {% endif %}
+
+    <div class="app-workspace">
+        <header class="app-topbar no-print">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+                {% if user.is_authenticated %}
+                <button class="btn btn-sm btn-outline-secondary d-lg-none" type="button"
+                        data-bs-toggle="offcanvas" data-bs-target="#appSidebar"
+                        aria-controls="appSidebar" aria-label="Open navigation menu">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <line x1="3" y1="6" x2="21" y2="6"/>
+                        <line x1="3" y1="12" x2="21" y2="12"/>
+                        <line x1="3" y1="18" x2="21" y2="18"/>
+                    </svg>
+                </button>
+                {% else %}
+                <a class="fw-bold text-decoration-none d-flex align-items-center gap-2" href="/">
+                    <span class="sidebar-brand-mark" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 3v17"/><path d="M6 21h12"/><path d="M4 7h16"/>
+                            <path d="M4 7l-2 5a2.6 2.6 0 0 0 4.8 0L4 7z"/>
+                            <path d="M20 7l-2 5a2.6 2.6 0 0 0 4.8 0L20 7z"/>
+                        </svg>
+                    </span>
+                    <span>NAWI R 76-2</span>
+                </a>
+                {% endif %}
+
+                <nav aria-label="Breadcrumb" class="nawi-breadcrumbs text-truncate">
+                    <ol class="breadcrumb flex-nowrap">
+                        {% block breadcrumbs %}
+                        {% if user.is_authenticated %}
+                        <li class="breadcrumb-item"><a href="{% url 'reports:list' %}">Home</a></li>
+                        {% if page_title %}<li class="breadcrumb-item active" aria-current="page">{{ page_title }}</li>{% endif %}
                         {% endif %}
-                    </a>
+                        {% endblock %}
+                    </ol>
+                </nav>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                {% if user.is_authenticated %}
+                <form method="get" action="{% url 'reports:list' %}" class="app-topbar-search position-relative d-none d-md-block" role="search">
+                    <svg class="app-topbar-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                    </svg>
+                    <input type="search" id="globalSearchInput" name="q" class="form-control form-control-sm"
+                           placeholder="Search reports... (/)" aria-label="Global report search">
+                </form>
+
+                <button type="button" id="shortcutsHelpBtn" class="btn btn-sm btn-outline-secondary d-none d-sm-inline-flex align-items-center justify-content-center"
+                        data-bs-toggle="popover" data-bs-placement="bottom" data-bs-html="true"
+                        data-bs-title="Keyboard shortcuts"
+                        data-bs-content="<div class='small'><div><kbd>/</kbd> Focus search</div><div><kbd>n</kbd> New report</div><div><kbd>g</kbd> then <kbd>r</kbd> Go to Reports</div></div>"
+                        aria-label="Keyboard shortcuts help">?</button>
+                {% endif %}
+
+                <button type="button" id="themeToggleBtn" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center"
+                        aria-label="Toggle dark mode" title="Toggle dark / light mode">
+                    <svg id="themeIconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="5"/>
+                        <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                        <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                    </svg>
+                    <svg id="themeIconMoon" class="d-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                    </svg>
+                </button>
+
+                {% if user.is_authenticated %}
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle d-flex align-items-center gap-2" type="button"
+                            id="userAccountDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="d-none d-sm-inline">{{ user.get_full_name|default:user.username }}</span>
+                        <span class="d-sm-none">{{ user.username }}</span>
+                        {% if user.profile %}
+                        <span class="nawi-badge nawi-badge-muted">{{ user.profile.get_role_display }}</span>
+                        {% elif user.is_superuser %}
+                        <span class="nawi-badge nawi-badge-muted">Superuser</span>
+                        {% endif %}
+                    </button>
                     <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userAccountDropdown">
                         <li class="dropdown-header small">
                             Signed in as <strong>{{ user.username }}</strong>
                             {% if user.profile %}<br>{{ user.profile.organization.name }}{% endif %}
                         </li>
                         {% if perms.accounts.view_organization or user.is_superuser %}
-                        <li><a class="dropdown-item" href="{% url 'accounts:organization_list' %}">Laboratories</a></li>
+                        <li><a class="dropdown-item" href="{% url 'accounts:organization_list' %}">Organizations</a></li>
                         {% endif %}
                         <li><hr class="dropdown-divider"></li>
                         <li>
@@ -94,46 +283,72 @@
                             </form>
                         </li>
                     </ul>
-                </li>
-            </ul>
-            {% endwith %}
+                </div>
+                {% else %}
+                <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-primary">Sign in</a>
+                {% endif %}
+            </div>
+        </header>
+
+        {% if messages %}
+        <div class="toast-container position-fixed top-0 end-0 p-3 nawi-toast-container no-print" aria-live="polite" aria-atomic="true">
+            {% for message in messages %}
+            <div class="toast align-items-center border-0 show mb-2"
+                 role="{% if 'error' in message.tags %}alert{% else %}status{% endif %}"
+                 data-nawi-toast="true"
+                 data-nawi-toast-auto="{% if 'error' in message.tags %}false{% else %}true{% endif %}">
+                <div class="d-flex align-items-center p-2 gap-2">
+                    <span class="nawi-badge {% if 'error' in message.tags %}nawi-badge-fail{% elif 'warning' in message.tags %}nawi-badge-warn{% elif 'success' in message.tags %}nawi-badge-pass{% else %}nawi-badge-info{% endif %}">
+                        {% if 'error' in message.tags %}Error{% elif 'warning' in message.tags %}Warning{% elif 'success' in message.tags %}Saved{% else %}Notice{% endif %}
+                    </span>
+                    <div class="toast-body p-1 flex-grow-1 small">{{ message }}</div>
+                    <button type="button" class="btn-close me-1" data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <main id="main-content" class="app-content-wrap app-main-content app-main-enter" tabindex="-1">
+            {% block page_header %}
+            {% if page_title %}
+            <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+                <div>
+                    <h1 class="h3 mb-1">{{ page_title }}</h1>
+                    {% if page_subtitle %}<p class="text-muted mb-0 small">{{ page_subtitle }}</p>{% endif %}
+                </div>
+                <div class="d-flex gap-2 flex-wrap no-print">{% block page_actions %}{% endblock %}</div>
+            </div>
             {% endif %}
+            {% endblock %}
+            {% block content %}{% endblock %}
+        </main>
+
+        <footer class="nawi-footer py-3 no-print">
+            <div class="container-fluid px-3 px-md-4 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
+                <span><strong>NAWI R 76-2</strong> &mdash; Non-Automatic Weighing Instrument Test Report Generator</span>
+                <span>OIML R 76-1 / R 76-2 &middot; &copy; {% now "Y" %}</span>
+            </div>
+        </footer>
+    </div>
+</div>
+
+<!-- Shared Destructive Confirmation Modal -->
+<div class="modal fade no-print" id="nawiConfirmModal" tabindex="-1" aria-labelledby="nawiConfirmTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5 mb-0" id="nawiConfirmTitle">Confirm Action</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="nawiConfirmBody">Are you sure you want to proceed?</div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="nawiConfirmAccept">Confirm</button>
+            </div>
         </div>
     </div>
-</nav>
-
-<main id="main-content" class="container pb-5" tabindex="-1">
-    {% if messages %}
-    <div class="no-print mb-3" aria-live="polite">
-        {% for message in messages %}
-        <div class="alert alert-{% if 'error' in message.tags %}danger{% elif 'debug' in message.tags %}secondary{% elif 'warning' in message.tags %}warning{% elif 'success' in message.tags %}success{% else %}info{% endif %} alert-dismissible fade show" role="alert">
-            {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-        {% endfor %}
-    </div>
-    {% endif %}
-
-    {% block page_header %}
-    {% if page_title %}
-    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
-        <div>
-            <h1 class="h3 mb-1">{{ page_title }}</h1>
-            {% if page_subtitle %}<p class="text-muted mb-0 small">{{ page_subtitle }}</p>{% endif %}
-        </div>
-        <div class="d-flex gap-2 flex-wrap no-print">{% block page_actions %}{% endblock %}</div>
-    </div>
-    {% endif %}
-    {% endblock %}
-    {% block content %}{% endblock %}
-</main>
-
-<footer class="nawi-footer py-3 mt-auto">
-    <div class="container d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
-        <span><strong>NAWI R 76-2</strong> &mdash; Non-Automatic Weighing Instrument Test Report Generator</span>
-        <span>OIML R 76-1 (2006) / R 76-2 (2007) &middot; &copy; {% now "Y" %}</span>
-    </div>
-</footer>
+</div>
 
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 <script src="{% static 'js/app.js' %}"></script>

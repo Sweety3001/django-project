@@ -2,13 +2,24 @@
 
 {% block title %}Applicants &amp; Manufacturers | OIML R 76-2{% endblock %}
 
-{% block content %}
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <h1 class="h3 m-0">Applicants &amp; Manufacturers</h1>
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'reports:list' %}">Home</a></li>
+<li class="breadcrumb-item active" aria-current="page">Applicants</li>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+        <h1 class="h3 mb-1">Applicants &amp; Manufacturers</h1>
+        <p class="text-muted mb-0 small">Client organizations and instrument manufacturers linked to test reports.</p>
+    </div>
     {% if perms.instruments.add_applicant %}
     <a href="{% url 'instruments:applicant_create' %}" class="btn btn-primary">Add Party</a>
     {% endif %}
 </div>
+{% endblock %}
+
+{% block content %}
 
 <form method="get" class="card p-3 mb-3">
     <div class="row g-2 align-items-end">

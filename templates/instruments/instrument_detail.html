@@ -2,19 +2,27 @@
 
 {% block title %}{{ instrument }} | OIML R 76-2{% endblock %}
 
-{% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'instruments:list' %}">Instruments</a></li>
+<li class="breadcrumb-item active" aria-current="page">{{ instrument.serial_no }}</li>
+{% endblock %}
+
+{% block page_header %}
+<div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
     <div>
         <h1 class="h3 mb-1">{{ instrument.make }} {{ instrument.model_name }}</h1>
-        <p class="text-muted mb-0">S/N: {{ instrument.serial_no }} | Class {{ instrument.accuracy_class }}</p>
+        <p class="text-muted mb-0 small font-monospace">S/N: {{ instrument.serial_no }} | Class {{ instrument.accuracy_class }}</p>
     </div>
     <div class="d-flex gap-2">
+        <a href="{% url 'instruments:list' %}" class="btn btn-outline-secondary btn-sm">Back to List</a>
         {% if perms.instruments.change_instrument %}
-        <a href="{% url 'instruments:edit' instrument.pk %}" class="btn btn-outline-primary">Edit</a>
+        <a href="{% url 'instruments:edit' instrument.pk %}" class="btn btn-primary btn-sm">Edit</a>
         {% endif %}
-        <a href="{% url 'instruments:list' %}" class="btn btn-outline-secondary">Back to List</a>
     </div>
 </div>
+{% endblock %}
+
+{% block content %}
 
 <div class="card p-3 mb-4">
     <dl class="row mb-0">
