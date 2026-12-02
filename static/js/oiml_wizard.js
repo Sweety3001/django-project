@@ -142,8 +142,18 @@
         window.bindWizardDirtyGuard(containerEl);
         let timer = null;
 
+        function showLoadingSkeletons() {
+            containerEl.querySelectorAll(".live-status").forEach(function (el) {
+                const tr = el.closest("tr");
+                if (tr && !window.isWizardRowDeleted(tr)) {
+                    el.innerHTML = '<span class="nawi-skeleton" aria-hidden="true"></span>';
+                }
+            });
+        }
+
         async function runPreview() {
             const csrf = document.querySelector("[name=csrfmiddlewaretoken]")?.value || getCookie("csrftoken");
+            showLoadingSkeletons();
             try {
                 const resp = await fetch(previewUrl, {
                     method: "POST",
