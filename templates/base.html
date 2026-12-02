@@ -9,66 +9,131 @@
     <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'css/app.css' %}" rel="stylesheet">
 </head>
-<body class="bg-light">
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+<body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<nav class="navbar navbar-expand-lg navbar-dark nawi-navbar mb-4" aria-label="Main navigation">
     <div class="container">
-        <a class="navbar-brand" href="{% url 'reports:list' %}">NAWI R 76-2</a>
-        <div class="collapse navbar-collapse">
+        <a class="navbar-brand fw-semibold d-flex align-items-center gap-2" href="{% url 'reports:list' %}">
+            <span>NAWI R 76-2</span>
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNav">
             {% if user.is_authenticated %}
-            <ul class="navbar-nav me-auto">
+            {% with rm=request.resolver_match %}
+            <ul class="navbar-nav me-auto gap-1 mt-2 mt-lg-0">
                 <li class="nav-item">
-                    <a class="nav-link" href="{% url 'reports:list' %}">Reports</a>
+                    <a class="nav-link {% if rm.namespace == 'reports' and rm.url_name != 'create' or rm.namespace == 'tests' %}active{% endif %}"
+                       {% if rm.namespace == 'reports' and rm.url_name != 'create' or rm.namespace == 'tests' %}aria-current="page"{% endif %}
+                       href="{% url 'reports:list' %}">Reports</a>
                 </li>
                 {% if perms.instruments.view_instrument %}
                 <li class="nav-item">
-                    <a class="nav-link" href="{% url 'instruments:list' %}">Instruments</a>
+                    <a class="nav-link {% if rm.namespace == 'instruments' and 'applicant' not in rm.url_name %}active{% endif %}"
+                       {% if rm.namespace == 'instruments' and 'applicant' not in rm.url_name %}aria-current="page"{% endif %}
+                       href="{% url 'instruments:list' %}">Instruments</a>
                 </li>
                 {% endif %}
                 {% if perms.instruments.view_applicant %}
                 <li class="nav-item">
-                    <a class="nav-link" href="{% url 'instruments:applicant_list' %}">Applicants</a>
+                    <a class="nav-link {% if rm.namespace == 'instruments' and 'applicant' in rm.url_name %}active{% endif %}"
+                       {% if rm.namespace == 'instruments' and 'applicant' in rm.url_name %}aria-current="page"{% endif %}
+                       href="{% url 'instruments:applicant_list' %}">Applicants</a>
                 </li>
                 {% endif %}
                 {% if perms.standards.view_referencestandard %}
                 <li class="nav-item">
-                    <a class="nav-link" href="{% url 'standards:list' %}">Reference Weights</a>
+                    <a class="nav-link {% if rm.namespace == 'standards' %}active{% endif %}"
+                       {% if rm.namespace == 'standards' %}aria-current="page"{% endif %}
+                       href="{% url 'standards:list' %}">Reference Weights</a>
                 </li>
                 {% endif %}
                 {% if perms.reports.add_testreport %}
                 <li class="nav-item">
-                    <a class="nav-link" href="{% url 'reports:create' %}">New Report</a>
+                    <a class="nav-link {% if rm.namespace == 'reports' and rm.url_name == 'create' %}active{% endif %}"
+                       {% if rm.namespace == 'reports' and rm.url_name == 'create' %}aria-current="page"{% endif %}
+                       href="{% url 'tests:wizard_start' %}">New Session</a>
                 </li>
                 {% endif %}
                 {% if perms.auth.view_user or user.is_superuser %}
                 <li class="nav-item">
-                    <a class="nav-link" href="{% url 'accounts:user_list' %}">Users & Roles</a>
+                    <a class="nav-link {% if rm.namespace == 'accounts' and 'user' in rm.url_name %}active{% endif %}"
+                       {% if rm.namespace == 'accounts' and 'user' in rm.url_name %}aria-current="page"{% endif %}
+                       href="{% url 'accounts:user_list' %}">Users &amp; Roles</a>
                 </li>
                 {% endif %}
             </ul>
-            <div class="d-flex align-items-center text-light gap-3">
-                <span class="small">
-                    {{ user.username }}
-                    {% if user.profile %}({{ user.profile.get_role_display }}){% endif %}
-                </span>
-                <form method="post" action="{% url 'accounts:logout' %}" class="m-0">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
-                </form>
-            </div>
+            <ul class="navbar-nav ms-auto mt-2 mt-lg-0">
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle text-light d-flex align-items-center gap-2" href="#"
+                       id="userAccountDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span>{{ user.get_full_name|default:user.username }}</span>
+                        {% if user.profile %}
+                        <span class="badge bg-light text-dark">{{ user.profile.get_role_display }}</span>
+                        {% elif user.is_superuser %}
+                        <span class="badge bg-light text-dark">Superuser</span>
+                        {% endif %}
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userAccountDropdown">
+                        <li class="dropdown-header small">
+                            Signed in as <strong>{{ user.username }}</strong>
+                            {% if user.profile %}<br>{{ user.profile.organization.name }}{% endif %}
+                        </li>
+                        {% if perms.accounts.view_organization or user.is_superuser %}
+                        <li><a class="dropdown-item" href="{% url 'accounts:organization_list' %}">Laboratories</a></li>
+                        {% endif %}
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <form method="post" action="{% url 'accounts:logout' %}" class="m-0">
+                                {% csrf_token %}
+                                <button type="submit" class="dropdown-item text-danger">Logout</button>
+                            </form>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
+            {% endwith %}
             {% endif %}
         </div>
     </div>
 </nav>
-<main class="container pb-5">
+
+<main id="main-content" class="container pb-5" tabindex="-1">
     {% if messages %}
+    <div class="no-print mb-3" aria-live="polite">
         {% for message in messages %}
-        <div class="alert alert-{% if 'error' in message.tags %}danger{% elif message.tags %}{{ message.tags }}{% else %}info{% endif %} alert-dismissible fade show" role="alert">
+        <div class="alert alert-{% if 'error' in message.tags %}danger{% elif 'debug' in message.tags %}secondary{% elif 'warning' in message.tags %}warning{% elif 'success' in message.tags %}success{% else %}info{% endif %} alert-dismissible fade show" role="alert">
             {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
         {% endfor %}
+    </div>
     {% endif %}
+
+    {% block page_header %}
+    {% if page_title %}
+    <div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div>
+            <h1 class="h3 mb-1">{{ page_title }}</h1>
+            {% if page_subtitle %}<p class="text-muted mb-0 small">{{ page_subtitle }}</p>{% endif %}
+        </div>
+        <div class="d-flex gap-2 flex-wrap no-print">{% block page_actions %}{% endblock %}</div>
+    </div>
+    {% endif %}
+    {% endblock %}
     {% block content %}{% endblock %}
 </main>
+
+<footer class="nawi-footer py-3 mt-auto">
+    <div class="container d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
+        <span><strong>NAWI R 76-2</strong> &mdash; Non-Automatic Weighing Instrument Test Report Generator</span>
+        <span>OIML R 76-1 (2006) / R 76-2 (2007) &middot; &copy; {% now "Y" %}</span>
+    </div>
+</footer>
+
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 {% block extra_js %}{% endblock %}
 </body>
