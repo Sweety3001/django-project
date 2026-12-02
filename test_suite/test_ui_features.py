@@ -339,12 +339,14 @@ class TestBaseLayoutAndFeedbackMessages:
 
         # Step 3 renders stepper dots, units in column headers, sticky action bar, progress counter
         s3_html = client.get(reverse("tests:wizard_step3", args=[report.pk])).content.decode()
+        assert "wizard-step-panel" in s3_html
         assert "wizard-stepper" in s3_html
         assert "step-dot-" in s3_html
         assert "Load L (kg)" in s3_html
         assert "sticky-action-bar" in s3_html
         assert 'id="weighing-progress"' in s3_html
-        assert "Save &amp; Previous" in s3_html
+        assert ">Back</button>" in s3_html
+        assert "Save &amp; next" in s3_html
 
         # POST action="prev" on Step 3 saves weighing data and redirects back to Step 2
         prev_resp = client.post(
