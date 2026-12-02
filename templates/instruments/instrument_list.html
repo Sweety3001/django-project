@@ -3,67 +3,89 @@
 {% block title %}Instruments | OIML R 76-2{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <h1 class="h3 m-0">Instruments (NAWIs)</h1>
     {% if perms.instruments.add_instrument %}
     <a href="{% url 'instruments:create' %}" class="btn btn-primary">Register Instrument</a>
     {% endif %}
 </div>
 
-<form method="get" class="row g-2 mb-3">
-    <div class="col-md-5">
-        <input type="search" name="q" value="{{ search_query }}" class="form-control" placeholder="Search make, model, serial, or approval no.">
-    </div>
-    <div class="col-md-3">
-        <select name="accuracy_class" class="form-select">
-            <option value="">All Accuracy Classes</option>
-            {% for val, label in accuracy_classes %}
-            <option value="{{ val }}" {% if selected_class == val %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    <div class="col-auto">
-        <button type="submit" class="btn btn-outline-secondary">Filter</button>
-        <a href="{% url 'instruments:list' %}" class="btn btn-link">Reset</a>
+<form method="get" class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-5">
+            <label for="id_inst_search" class="form-label small text-muted mb-1">Search</label>
+            <input type="search" id="id_inst_search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="Make, model, serial, or approval no.">
+        </div>
+        <div class="col-12 col-sm-6 col-md-3">
+            <label for="id_inst_class" class="form-label small text-muted mb-1">Accuracy Class</label>
+            <select id="id_inst_class" name="accuracy_class" class="form-select form-select-sm">
+                <option value="">All Accuracy Classes</option>
+                {% for val, label in accuracy_classes %}
+                <option value="{{ val }}" {% if selected_class == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-sm-6 col-md-4 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+            {% if has_active_filters %}
+            <a href="{% url 'instruments:list' %}" class="btn btn-sm btn-outline-secondary">Reset</a>
+            {% endif %}
+        </div>
     </div>
 </form>
 
+{% if instruments %}
 <div class="card">
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th>Make / Model</th>
-                    <th>Serial No</th>
-                    <th>Class</th>
-                    <th>Max</th>
-                    <th>Min</th>
-                    <th>e / d</th>
-                    <th>n</th>
-                    <th>Actions</th>
+                    <th scope="col">Make / Model</th>
+                    <th scope="col">Serial No</th>
+                    <th scope="col">Class</th>
+                    <th scope="col" class="num-cell">Max</th>
+                    <th scope="col" class="num-cell">Min</th>
+                    <th scope="col" class="num-cell">e / d</th>
+                    <th scope="col" class="num-cell">n</th>
+                    <th scope="col" class="text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for inst in instruments %}
                 <tr>
-                    <td><a href="{% url 'instruments:detail' inst.pk %}">{{ inst.make }} {{ inst.model_name }}</a></td>
-                    <td>{{ inst.serial_no }}</td>
-                    <td><span class="badge bg-secondary">Class {{ inst.accuracy_class }}</span></td>
-                    <td>{{ inst.max_capacity }} {{ inst.unit }}</td>
-                    <td>{{ inst.min_capacity }} {{ inst.unit }}</td>
-                    <td>{{ inst.e }} / {{ inst.d }} {{ inst.unit }}</td>
-                    <td>{{ inst.n }}</td>
-                    <td>
+                    <td><a href="{% url 'instruments:detail' inst.pk %}" class="fw-medium text-decoration-none">{{ inst.make }} {{ inst.model_name }}</a></td>
+                    <td class="font-monospace">{{ inst.serial_no }}</td>
+                    <td><span class="nawi-badge nawi-badge-muted">Class {{ inst.accuracy_class }}</span></td>
+                    <td class="num-cell">{{ inst.max_capacity }} {{ inst.unit }}</td>
+                    <td class="num-cell">{{ inst.min_capacity }} {{ inst.unit }}</td>
+                    <td class="num-cell">{{ inst.e }} / {{ inst.d }} {{ inst.unit }}</td>
+                    <td class="num-cell">{{ inst.n }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{% url 'instruments:detail' inst.pk %}" class="btn btn-sm btn-outline-secondary">View</a>
                         {% if perms.instruments.change_instrument %}
                         <a href="{% url 'instruments:edit' inst.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
                         {% endif %}
                     </td>
                 </tr>
-                {% empty %}
-                <tr><td colspan="8" class="text-center text-muted py-4">No instruments found.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
+{% include "includes/pagination.html" with item_label="instruments" %}
+{% else %}
+<div class="card p-4 text-center">
+    {% if has_active_filters %}
+    <h2 class="h5 mb-2">No matching instruments</h2>
+    <p class="text-muted mb-3">Try clearing your search or accuracy class filter.</p>
+    <div><a href="{% url 'instruments:list' %}" class="btn btn-outline-primary">Reset filters</a></div>
+    {% else %}
+    <h2 class="h5 mb-2">No instruments registered yet</h2>
+    <p class="text-muted mb-3">Register a Non-Automatic Weighing Instrument before starting a test session.</p>
+    {% if perms.instruments.add_instrument %}
+    <div><a href="{% url 'instruments:create' %}" class="btn btn-primary">Register your first instrument</a></div>
+    {% endif %}
+    {% endif %}
+</div>
+{% endif %}
 {% endblock %}

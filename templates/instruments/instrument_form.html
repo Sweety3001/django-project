@@ -11,7 +11,7 @@
     and <code>d / e</code> rules are automatically verified on save. Leave <code>n</code> blank to auto-calculate.
 </div>
 
-<form method="post">
+<form method="post" id="instrument-edit-form">
     {% csrf_token %}
     {% if form.non_field_errors %}
     <div class="alert alert-danger">
@@ -177,6 +177,13 @@
         if (el) {
             el.addEventListener("input", updateCalculated);
             el.addEventListener("change", updateCalculated);
+        }
+    });
+    const instForm = document.getElementById("instrument-edit-form");
+    instForm?.addEventListener("submit", function (event) {
+        const deleted = Array.from(instForm.querySelectorAll('input[name$="-DELETE"]:checked')).length;
+        if (deleted > 0 && !window.confirm(`Delete ${deleted} marked partial weighing range(s)?`)) {
+            event.preventDefault();
         }
     });
     updateCalculated();

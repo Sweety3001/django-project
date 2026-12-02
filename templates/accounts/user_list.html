@@ -1,26 +1,51 @@
 {% extends "base.html" %}
 
-{% block title %}Users & Roles | OIML R 76-2{% endblock %}
+{% block title %}Users &amp; Roles | OIML R 76-2{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <h1 class="h3 m-0">Users &amp; Roles</h1>
     <a href="{% url 'accounts:user_create' %}" class="btn btn-primary">Add User</a>
 </div>
+
+<form method="get" class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-5">
+            <label for="id_user_search" class="form-label small text-muted mb-1">Search</label>
+            <input type="search" id="id_user_search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="Username, name, email, or organization">
+        </div>
+        <div class="col-6 col-md-3">
+            <label for="id_user_status" class="form-label small text-muted mb-1">Account Status</label>
+            <select id="id_user_status" name="status" class="form-select form-select-sm">
+                <option value="">All Users</option>
+                <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Active</option>
+                <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inactive</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-4 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+            {% if has_active_filters %}
+            <a href="{% url 'accounts:user_list' %}" class="btn btn-sm btn-outline-secondary">Reset</a>
+            {% endif %}
+        </div>
+    </div>
+</form>
+
+{% if users %}
 <div class="card">
     <div class="table-responsive">
-        <table class="table table-striped align-middle mb-0">
+        <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th>Username</th>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Organization</th>
-                    <th>Profile Role</th>
-                    <th>Designation</th>
-                    <th>Django Groups</th>
-                    <th>Status</th>
-                    <th>Actions</th>
+                    <th scope="col">Username</th>
+                    <th scope="col">Name</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Organization</th>
+                    <th scope="col">Profile Role</th>
+                    <th scope="col">Designation</th>
+                    <th scope="col">Django Groups</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -32,15 +57,15 @@
                     <td>{{ u.profile.organization|default:"-" }}</td>
                     <td>{{ u.profile.get_role_display|default:"-" }}</td>
                     <td>{{ u.profile.designation|default:"-" }}</td>
-                    <td>{% for g in u.groups.all %}<span class="badge bg-secondary">{{ g.name }}</span> {% empty %}-{% endfor %}</td>
+                    <td>{% for g in u.groups.all %}<span class="nawi-badge nawi-badge-muted">{{ g.name }}</span> {% empty %}-{% endfor %}</td>
                     <td>
                         {% if u.is_active %}
-                        <span class="badge bg-success">Active</span>
+                        <span class="nawi-badge nawi-badge-pass">Active</span>
                         {% else %}
-                        <span class="badge bg-danger">Inactive</span>
+                        <span class="nawi-badge nawi-badge-fail">Inactive</span>
                         {% endif %}
                     </td>
-                    <td class="text-nowrap">
+                    <td class="text-end text-nowrap">
                         <a href="{% url 'accounts:user_edit' u.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
                         <a href="{% url 'accounts:user_password_reset' u.pk %}" class="btn btn-sm btn-outline-warning">Reset Password</a>
                     </td>
@@ -50,4 +75,17 @@
         </table>
     </div>
 </div>
+{% include "includes/pagination.html" with item_label="users" %}
+{% else %}
+<div class="card p-4 text-center">
+    {% if has_active_filters %}
+    <h2 class="h5 mb-2">No matching users</h2>
+    <p class="text-muted mb-3">Try adjusting your search or account status filter.</p>
+    <div><a href="{% url 'accounts:user_list' %}" class="btn btn-outline-primary">Reset filters</a></div>
+    {% else %}
+    <h2 class="h5 mb-2">No users found</h2>
+    <div><a href="{% url 'accounts:user_create' %}" class="btn btn-primary">Add User</a></div>
+    {% endif %}
+</div>
+{% endif %}
 {% endblock %}

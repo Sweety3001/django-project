@@ -12,7 +12,7 @@
     {% endif %}
 </h1>
 <div class="card p-4">
-    <form method="post">
+    <form method="post" id="user-account-form">
         {% csrf_token %}
         {% crispy form %}
         <div class="mt-3 d-flex gap-2">
@@ -21,4 +21,20 @@
         </div>
     </form>
 </div>
+{% if not is_create and target_user.is_active %}
+<script>
+(function () {
+    const form = document.getElementById("user-account-form");
+    const activeCb = document.getElementById("id_is_active");
+    if (!form || !activeCb) return;
+    form.addEventListener("submit", function (event) {
+        if (!activeCb.checked) {
+            if (!window.confirm("Deactivate user {{ target_user.username|escapejs }}? They will no longer be able to log in.")) {
+                event.preventDefault();
+            }
+        }
+    });
+})();
+</script>
+{% endif %}
 {% endblock %}

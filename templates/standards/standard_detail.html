@@ -27,9 +27,11 @@
         <dd class="col-sm-9">
             {{ standard.calibration_date }} to {{ standard.expiry_date }}
             {% if is_expired %}
-            <span class="badge bg-danger ms-2">Expired</span>
+            <span class="nawi-badge nawi-badge-fail ms-2">Expired</span>
+            {% elif is_expiring_soon %}
+            <span class="nawi-badge nawi-badge-warn ms-2">Expiring in 30 days</span>
             {% else %}
-            <span class="badge bg-success ms-2">Valid</span>
+            <span class="nawi-badge nawi-badge-pass ms-2">Valid</span>
             {% endif %}
         </dd>
     </dl>

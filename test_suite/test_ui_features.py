@@ -372,6 +372,69 @@ class TestBaseLayoutAndFeedbackMessages:
         assert "Incomplete Required Tests" not in s7_complete
         assert 'type="submit" class="btn btn-success">Submit Session for Review</button>' in s7_complete
 
+    def test_other_pages_login_list_filters_expiring_badge_and_error_templates(self, client, ui_env):
+        from datetime import timedelta
+        from django.template.loader import render_to_string
+        from django.utils import timezone
+        from apps.standards.models import ReferenceStandard
+
+        # Login page branding
+        login_html = client.get(reverse("accounts:login")).content.decode()
+        assert "NAWI R 76-2" in login_html
+        assert "OIML R 76-1 / R 76-2 Metrology Lab Test Report System" in login_html
+
+        # Reference weights: Valid, Expiring in 30 days, Expired
+        today = timezone.localdate()
+        ReferenceStandard.objects.create(
+            organization=ui_env["org"],
+            identifier="STD-SOON",
+            description="Expiring Weight",
+            weight_class=ReferenceStandard.WeightClass.F1,
+            nominal_range_desc="1 kg",
+            certificate_no="CERT-SOON",
+            calibration_date=today - timedelta(days=350),
+            expiry_date=today + timedelta(days=15),
+        )
+        ReferenceStandard.objects.create(
+            organization=ui_env["org"],
+            identifier="STD-VALID",
+            description="Valid Weight",
+            weight_class=ReferenceStandard.WeightClass.E2,
+            nominal_range_desc="500 g",
+            certificate_no="CERT-VALID",
+            calibration_date=today - timedelta(days=30),
+            expiry_date=today + timedelta(days=330),
+        )
+
+        client.force_login(ui_env["admin"])
+        std_html = client.get(reverse("standards:list")).content.decode()
+        assert "Expiring in 30 days" in std_html
+        assert "Valid" in std_html
+
+        expiring_resp = client.get(reverse("standards:list"), {"status": "expiring"})
+        assert [s.identifier for s in expiring_resp.context["standards"]] == ["STD-SOON"]
+
+        # Applicants search + Users search/status filter + Organizations search
+        app_resp = client.get(reverse("instruments:applicant_list"), {"q": "Apex"})
+        assert app_resp.status_code == 200
+        assert len(app_resp.context["applicants"]) == 1
+
+        usr_resp = client.get(reverse("accounts:user_list"), {"q": "ui_tester", "status": "active"})
+        assert usr_resp.status_code == 200
+        assert [u.username for u in usr_resp.context["users"]] == ["ui_tester"]
+
+        org_resp = client.get(reverse("accounts:organization_list"), {"q": "UILAB"})
+        assert org_resp.status_code == 200
+        assert len(org_resp.context["organizations"]) == 1
+
+        # Styled error templates extend base.html cleanly even with empty context (500)
+        assert "Access Denied" in render_to_string("403.html", {})
+        assert "Page Not Found" in render_to_string("404.html", {})
+        rendered_500 = render_to_string("500.html", {})
+        assert "Unexpected Server Error" in rendered_500
+        assert "NAWI R 76-2" in rendered_500
+
+
 
 
 

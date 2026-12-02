@@ -1,38 +1,75 @@
 {% extends "base.html" %}
 
-{% block title %}Applicants & Manufacturers | OIML R 76-2{% endblock %}
+{% block title %}Applicants &amp; Manufacturers | OIML R 76-2{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h3 m-0">Applicants & Manufacturers</h1>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h1 class="h3 m-0">Applicants &amp; Manufacturers</h1>
     {% if perms.instruments.add_applicant %}
     <a href="{% url 'instruments:applicant_create' %}" class="btn btn-primary">Add Party</a>
     {% endif %}
 </div>
+
+<form method="get" class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-6">
+            <label for="id_app_search" class="form-label small text-muted mb-1">Search</label>
+            <input type="search" id="id_app_search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="Name, contact person, or email">
+        </div>
+        <div class="col-12 col-md-4 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary">Search</button>
+            {% if has_active_filters %}
+            <a href="{% url 'instruments:applicant_list' %}" class="btn btn-sm btn-outline-secondary">Reset</a>
+            {% endif %}
+        </div>
+    </div>
+</form>
+
+{% if applicants %}
 <div class="card">
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover align-middle mb-0">
             <thead>
-                <tr><th>Name</th><th>Role</th><th>Contact</th><th>Email</th><th>Actions</th></tr>
+                <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Contact</th>
+                    <th scope="col">Email</th>
+                    <th scope="col" class="text-end">Actions</th>
+                </tr>
             </thead>
             <tbody>
                 {% for a in applicants %}
                 <tr>
-                    <td>{{ a.name }}</td>
-                    <td>{{ a.get_role_display }}</td>
+                    <td class="fw-medium">{{ a.name }}</td>
+                    <td><span class="nawi-badge nawi-badge-muted">{{ a.get_role_display }}</span></td>
                     <td>{{ a.contact_person|default:"-" }}</td>
                     <td>{{ a.email|default:"-" }}</td>
-                    <td>
+                    <td class="text-end">
                         {% if perms.instruments.change_applicant %}
                         <a href="{% url 'instruments:applicant_edit' a.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
                         {% endif %}
                     </td>
                 </tr>
-                {% empty %}
-                <tr><td colspan="5" class="text-center text-muted py-4">No applicants found.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
+{% include "includes/pagination.html" with item_label="parties" %}
+{% else %}
+<div class="card p-4 text-center">
+    {% if has_active_filters %}
+    <h2 class="h5 mb-2">No matching parties</h2>
+    <p class="text-muted mb-3">Try clearing your search query.</p>
+    <div><a href="{% url 'instruments:applicant_list' %}" class="btn btn-outline-primary">Reset search</a></div>
+    {% else %}
+    <h2 class="h5 mb-2">No applicants or manufacturers yet</h2>
+    <p class="text-muted mb-3">Add an applicant or manufacturer to link to OIML test reports.</p>
+    {% if perms.instruments.add_applicant %}
+    <div><a href="{% url 'instruments:applicant_create' %}" class="btn btn-primary">Add first party</a></div>
+    {% endif %}
+    {% endif %}
+</div>
+{% endif %}
 {% endblock %}

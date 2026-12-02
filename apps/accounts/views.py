@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth import views as auth_views
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views import View
@@ -69,13 +70,39 @@ class UserManagementListView(AdminRequiredMixin, ListView):
     template_name = "accounts/user_list.html"
     context_object_name = "users"
     permission_required = ("auth.view_user",)
+    paginate_by = 20
 
     def get_queryset(self):
-        return (
+        qs = (
             User.objects.select_related("profile", "profile__organization")
             .prefetch_related("groups")
             .order_by("username")
         )
+        q = self.request.GET.get("q", "").strip()
+        if q:
+            qs = qs.filter(
+                Q(username__icontains=q)
+                | Q(first_name__icontains=q)
+                | Q(last_name__icontains=q)
+                | Q(email__icontains=q)
+                | Q(profile__organization__name__icontains=q)
+            )
+        status = self.request.GET.get("status", "").strip()
+        if status == "active":
+            qs = qs.filter(is_active=True)
+        elif status == "inactive":
+            qs = qs.filter(is_active=False)
+        return qs
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        q_params = self.request.GET.copy()
+        q_params.pop("page", None)
+        ctx["search_query"] = self.request.GET.get("q", "").strip()
+        ctx["selected_status"] = self.request.GET.get("status", "").strip()
+        ctx["page_querystring"] = q_params.urlencode()
+        ctx["has_active_filters"] = bool(ctx["search_query"] or ctx["selected_status"])
+        return ctx
 
 
 class UserCreateView(AdminRequiredMixin, CreateView):
@@ -259,6 +286,25 @@ class OrganizationListView(AdminRequiredMixin, ListView):
     template_name = "accounts/organization_list.html"
     context_object_name = "organizations"
     permission_required = ("accounts.view_organization",)
+    paginate_by = 20
+
+    def get_queryset(self):
+        qs = super().get_queryset().order_by("name")
+        q = self.request.GET.get("q", "").strip()
+        if q:
+            qs = qs.filter(
+                Q(name__icontains=q) | Q(code__icontains=q) | Q(accreditation_no__icontains=q)
+            )
+        return qs
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        q_params = self.request.GET.copy()
+        q_params.pop("page", None)
+        ctx["search_query"] = self.request.GET.get("q", "").strip()
+        ctx["page_querystring"] = q_params.urlencode()
+        ctx["has_active_filters"] = bool(ctx["search_query"])
+        return ctx
 
 
 class OrganizationUpdateView(FormFeedbackMixin, AdminRequiredMixin, UpdateView):

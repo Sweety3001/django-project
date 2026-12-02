@@ -3,78 +3,104 @@
 {% block title %}Reference Weights | OIML R 76-2{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <h1 class="h3 m-0">Reference Standard Weights</h1>
     {% if perms.standards.add_referencestandard %}
     <a href="{% url 'standards:create' %}" class="btn btn-primary">Add Reference Weight Set</a>
     {% endif %}
 </div>
 
-<form method="get" class="row g-2 mb-3">
-    <div class="col-md-4">
-        <input type="search" name="q" value="{{ search_query }}" class="form-control" placeholder="Search ID, description, certificate no.">
-    </div>
-    <div class="col-md-3">
-        <select name="weight_class" class="form-select">
-            <option value="">All Weight Classes</option>
-            {% for val, label in weight_classes %}
-            <option value="{{ val }}" {% if selected_class == val %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    <div class="col-md-2">
-        <select name="status" class="form-select">
-            <option value="">All Status</option>
-            <option value="valid" {% if selected_status == 'valid' %}selected{% endif %}>Valid</option>
-            <option value="expired" {% if selected_status == 'expired' %}selected{% endif %}>Expired</option>
-        </select>
-    </div>
-    <div class="col-auto">
-        <button type="submit" class="btn btn-outline-secondary">Filter</button>
-        <a href="{% url 'standards:list' %}" class="btn btn-link">Reset</a>
+<form method="get" class="card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+            <label for="id_std_search" class="form-label small text-muted mb-1">Search</label>
+            <input type="search" id="id_std_search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="ID, description, or certificate no.">
+        </div>
+        <div class="col-6 col-md-3">
+            <label for="id_std_class" class="form-label small text-muted mb-1">Weight Class</label>
+            <select id="id_std_class" name="weight_class" class="form-select form-select-sm">
+                <option value="">All Weight Classes</option>
+                {% for val, label in weight_classes %}
+                <option value="{{ val }}" {% if selected_class == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label for="id_std_status" class="form-label small text-muted mb-1">Validity</label>
+            <select id="id_std_status" name="status" class="form-select form-select-sm">
+                <option value="">All Status</option>
+                <option value="valid" {% if selected_status == 'valid' %}selected{% endif %}>Valid</option>
+                <option value="expiring" {% if selected_status == 'expiring' %}selected{% endif %}>Expiring in 30 days</option>
+                <option value="expired" {% if selected_status == 'expired' %}selected{% endif %}>Expired</option>
+            </select>
+        </div>
+        <div class="col-12 col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+            {% if has_active_filters %}
+            <a href="{% url 'standards:list' %}" class="btn btn-sm btn-outline-secondary">Reset</a>
+            {% endif %}
+        </div>
     </div>
 </form>
 
+{% if standards %}
 <div class="card">
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th>Identifier</th>
-                    <th>Class</th>
-                    <th>Nominal Range</th>
-                    <th>Certificate No.</th>
-                    <th>Expiry Date</th>
-                    <th>Status</th>
-                    <th>Actions</th>
+                    <th scope="col">Identifier</th>
+                    <th scope="col">Class</th>
+                    <th scope="col">Nominal Range</th>
+                    <th scope="col">Certificate No.</th>
+                    <th scope="col">Expiry Date</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for s in standards %}
-                <tr>
-                    <td><a href="{% url 'standards:detail' s.pk %}">{{ s.identifier }}</a></td>
+                <tr class="{% if s.expiry_date < today %}row-fail{% endif %}">
+                    <td><a href="{% url 'standards:detail' s.pk %}" class="fw-medium font-monospace text-decoration-none">{{ s.identifier }}</a></td>
                     <td>{{ s.get_weight_class_display }}</td>
                     <td>{{ s.nominal_range_desc }}</td>
-                    <td>{{ s.certificate_no }}</td>
-                    <td>{{ s.expiry_date }}</td>
+                    <td class="font-monospace">{{ s.certificate_no }}</td>
+                    <td class="font-monospace">{{ s.expiry_date }}</td>
                     <td>
                         {% if s.expiry_date < today %}
-                        <span class="badge bg-danger">Expired</span>
+                        <span class="nawi-badge nawi-badge-fail">Expired</span>
+                        {% elif s.expiry_date <= expiring_soon_date %}
+                        <span class="nawi-badge nawi-badge-warn">Expiring in 30 days</span>
                         {% else %}
-                        <span class="badge bg-success">Valid</span>
+                        <span class="nawi-badge nawi-badge-pass">Valid</span>
                         {% endif %}
                     </td>
-                    <td>
+                    <td class="text-end text-nowrap">
+                        <a href="{% url 'standards:detail' s.pk %}" class="btn btn-sm btn-outline-secondary">View</a>
                         {% if perms.standards.change_referencestandard %}
                         <a href="{% url 'standards:edit' s.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
                         {% endif %}
                     </td>
                 </tr>
-                {% empty %}
-                <tr><td colspan="7" class="text-center text-muted py-4">No reference standards found.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
+{% include "includes/pagination.html" with item_label="reference standards" %}
+{% else %}
+<div class="card p-4 text-center">
+    {% if has_active_filters %}
+    <h2 class="h5 mb-2">No matching reference weights</h2>
+    <p class="text-muted mb-3">Adjust your search or validity filters to view weight sets.</p>
+    <div><a href="{% url 'standards:list' %}" class="btn btn-outline-primary">Reset filters</a></div>
+    {% else %}
+    <h2 class="h5 mb-2">No reference weight sets yet</h2>
+    <p class="text-muted mb-3">Add calibrated OIML R 111 reference weight sets to link to test sessions.</p>
+    {% if perms.standards.add_referencestandard %}
+    <div><a href="{% url 'standards:create' %}" class="btn btn-primary">Add first weight set</a></div>
+    {% endif %}
+    {% endif %}
+</div>
+{% endif %}
 {% endblock %}

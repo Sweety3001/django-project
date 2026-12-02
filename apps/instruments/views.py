@@ -40,9 +40,13 @@ class InstrumentListView(RolePermissionMixin, ListView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
+        q_params = self.request.GET.copy()
+        q_params.pop("page", None)
         ctx["accuracy_classes"] = AccuracyClass.choices
         ctx["selected_class"] = self.request.GET.get("accuracy_class", "")
-        ctx["search_query"] = self.request.GET.get("q", "")
+        ctx["search_query"] = self.request.GET.get("q", "").strip()
+        ctx["page_querystring"] = q_params.urlencode()
+        ctx["has_active_filters"] = bool(ctx["selected_class"] or ctx["search_query"])
         return ctx
 
 
@@ -115,7 +119,25 @@ class ApplicantListView(RolePermissionMixin, ListView):
     template_name = "instruments/applicant_list.html"
     context_object_name = "applicants"
     permission_required = ("instruments.view_applicant",)
-    paginate_by = 25
+    paginate_by = 20
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        q = self.request.GET.get("q", "").strip()
+        if q:
+            qs = qs.filter(
+                Q(name__icontains=q) | Q(contact_person__icontains=q) | Q(email__icontains=q)
+            )
+        return qs
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        q_params = self.request.GET.copy()
+        q_params.pop("page", None)
+        ctx["search_query"] = self.request.GET.get("q", "").strip()
+        ctx["page_querystring"] = q_params.urlencode()
+        ctx["has_active_filters"] = bool(ctx["search_query"])
+        return ctx
 
 
 class ApplicantCreateView(FormFeedbackMixin, TesterRequiredMixin, CreateView):
