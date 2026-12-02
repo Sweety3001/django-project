@@ -35,11 +35,15 @@
     const form = document.getElementById("user-account-form");
     const activeCb = document.getElementById("id_is_active");
     if (!form || !activeCb) return;
-    form.addEventListener("submit", function (event) {
+    form.addEventListener("submit", function () {
+        if (form.dataset.confirmed === "true") {
+            delete form.dataset.confirm;
+            return;
+        }
         if (!activeCb.checked) {
-            if (!window.confirm("Deactivate user {{ target_user.username|escapejs }}? They will no longer be able to log in.")) {
-                event.preventDefault();
-            }
+            form.dataset.confirm = "Deactivate user {{ target_user.username|escapejs }}? They will no longer be able to log in.";
+        } else {
+            delete form.dataset.confirm;
         }
     });
 })();

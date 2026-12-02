@@ -503,6 +503,49 @@ class TestBaseLayoutAndFeedbackMessages:
         assert 'data-nawi-toast-auto="true"' in ok_html
         assert "Report created." in ok_html
 
+    def test_report_list_role_shortcuts_and_floating_label_forms(self, client, ui_env):
+        draft_rep = report_models.TestReport.objects.create(
+            organization=ui_env["org"],
+            applicant=ui_env["applicant"],
+            instrument=ui_env["inst"],
+            tester=ui_env["tester"],
+            evaluation_mode=EvaluationMode.INITIAL,
+            report_no="NAWI/2026/MY-DRAFT",
+            test_start_date="2026-12-01",
+            status=report_models.TestReport.WorkflowStatus.DRAFT,
+        )
+        sub_rep = report_models.TestReport.objects.create(
+            organization=ui_env["org"],
+            applicant=ui_env["applicant"],
+            instrument=ui_env["inst"],
+            tester=ui_env["tester"],
+            evaluation_mode=EvaluationMode.INITIAL,
+            report_no="NAWI/2026/FOR-REVIEW",
+            test_start_date="2026-12-01",
+            status=report_models.TestReport.WorkflowStatus.SUBMITTED,
+        )
+
+        # Tester sees "My drafts" shortcut and gets own draft
+        client.force_login(ui_env["tester"])
+        t_resp = client.get(reverse("reports:list"), {"shortcut": "my_drafts"})
+        assert t_resp.status_code == 200
+        assert "My drafts" in t_resp.content.decode()
+        assert list(t_resp.context["reports"]) == [draft_rep]
+
+        # Reviewer sees "Needs your review" shortcut and gets submitted report by others
+        client.force_login(ui_env["reviewer"])
+        r_resp = client.get(reverse("reports:list"), {"shortcut": "needs_review"})
+        assert r_resp.status_code == 200
+        assert "Needs your review" in r_resp.content.decode()
+        assert list(r_resp.context["reports"]) == [sub_rep]
+
+        # Forms render FloatingField inputs and sticky save bar
+        client.force_login(ui_env["admin"])
+        inst_html = client.get(reverse("instruments:create")).content.decode()
+        assert "form-floating" in inst_html
+        assert "sticky-action-bar" in inst_html
+
+
 
 
 

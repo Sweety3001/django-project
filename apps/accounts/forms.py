@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from crispy_bootstrap5.bootstrap5 import FloatingField
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Column, Fieldset, Layout, Row
 from django import forms
@@ -29,16 +30,16 @@ class OrganizationForm(forms.ModelForm):
             Fieldset(
                 "Laboratory Identity",
                 Row(
-                    Column("name", css_class="col-md-6"),
-                    Column("code", css_class="col-md-3"),
-                    Column("accreditation_no", css_class="col-md-3"),
+                    Column(FloatingField("name"), css_class="col-md-6"),
+                    Column(FloatingField("code"), css_class="col-md-3"),
+                    Column(FloatingField("accreditation_no"), css_class="col-md-3"),
                 ),
                 css_class="nawi-fieldset",
             ),
             Fieldset(
                 "Address & Branding",
                 Row(
-                    Column("country", css_class="col-md-4"),
+                    Column(FloatingField("country"), css_class="col-md-4"),
                     Column("logo", css_class="col-md-4"),
                     Column("is_active", css_class="col-md-4 d-flex align-items-end"),
                 ),
@@ -80,21 +81,21 @@ class UserCreateForm(forms.ModelForm):
             Fieldset(
                 "Account Identity",
                 Row(
-                    Column("username", css_class="col-md-6"),
-                    Column("email", css_class="col-md-6"),
+                    Column(FloatingField("username"), css_class="col-md-6"),
+                    Column(FloatingField("email"), css_class="col-md-6"),
                 ),
                 Row(
-                    Column("first_name", css_class="col-md-6"),
-                    Column("last_name", css_class="col-md-6"),
+                    Column(FloatingField("first_name"), css_class="col-md-6"),
+                    Column(FloatingField("last_name"), css_class="col-md-6"),
                 ),
                 css_class="nawi-fieldset",
             ),
             Fieldset(
                 "Laboratory Role & Profile",
                 Row(
-                    Column("role", css_class="col-md-4"),
-                    Column("organization", css_class="col-md-4"),
-                    Column("designation", css_class="col-md-4"),
+                    Column(FloatingField("role"), css_class="col-md-4"),
+                    Column(FloatingField("organization"), css_class="col-md-4"),
+                    Column(FloatingField("designation"), css_class="col-md-4"),
                 ),
                 css_class="nawi-fieldset",
             ),
@@ -157,18 +158,18 @@ class UserUpdateForm(forms.ModelForm):
             Fieldset(
                 "User Profile",
                 Row(
-                    Column("first_name", css_class="col-md-4"),
-                    Column("last_name", css_class="col-md-4"),
-                    Column("email", css_class="col-md-4"),
+                    Column(FloatingField("first_name"), css_class="col-md-4"),
+                    Column(FloatingField("last_name"), css_class="col-md-4"),
+                    Column(FloatingField("email"), css_class="col-md-4"),
                 ),
                 css_class="nawi-fieldset",
             ),
             Fieldset(
                 "Role, Laboratory & Status",
                 Row(
-                    Column("role", css_class="col-md-4"),
-                    Column("organization", css_class="col-md-4"),
-                    Column("designation", css_class="col-md-4"),
+                    Column(FloatingField("role"), css_class="col-md-4"),
+                    Column(FloatingField("organization"), css_class="col-md-4"),
+                    Column(FloatingField("designation"), css_class="col-md-4"),
                 ),
                 "is_active",
                 css_class="nawi-fieldset",

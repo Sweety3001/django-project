@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from crispy_bootstrap5.bootstrap5 import FloatingField
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Column, Fieldset, Layout, Row
 from django import forms
@@ -37,21 +38,21 @@ class ReferenceStandardForm(forms.ModelForm):
             Fieldset(
                 "Weight Set Identification",
                 Row(
-                    Column("organization", css_class="col-md-6"),
-                    Column("identifier", css_class="col-md-6"),
+                    Column(FloatingField("organization"), css_class="col-md-6"),
+                    Column(FloatingField("identifier"), css_class="col-md-6"),
                 ),
                 Row(
-                    Column("description", css_class="col-md-6"),
-                    Column("weight_class", css_class="col-md-3"),
-                    Column("nominal_range_desc", css_class="col-md-3"),
+                    Column(FloatingField("description"), css_class="col-md-6"),
+                    Column(FloatingField("weight_class"), css_class="col-md-3"),
+                    Column(FloatingField("nominal_range_desc"), css_class="col-md-3"),
                 ),
                 css_class="nawi-fieldset",
             ),
             Fieldset(
                 "Traceable Calibration Certificate",
                 Row(
-                    Column("certificate_no", css_class="col-md-6"),
-                    Column("calibrated_by", css_class="col-md-6"),
+                    Column(FloatingField("certificate_no"), css_class="col-md-6"),
+                    Column(FloatingField("calibrated_by"), css_class="col-md-6"),
                 ),
                 Row(
                     Column("calibration_date", css_class="col-md-4"),

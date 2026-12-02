@@ -89,6 +89,15 @@ class ReportListView(RolePermissionMixin, ListView):
         if mode in EvaluationMode.values:
             qs = qs.filter(evaluation_mode=mode)
 
+        shortcut = (self.request.GET.get("shortcut") or "").strip()
+        if shortcut == "needs_review" and self.request.user.has_perm("reports.approve_testreport"):
+            qs = qs.filter(status=TestReport.WorkflowStatus.SUBMITTED).exclude(tester=self.request.user)
+        elif shortcut == "my_drafts" and self.request.user.has_perm("reports.add_testreport"):
+            qs = qs.filter(
+                tester=self.request.user,
+                status__in=[TestReport.WorkflowStatus.DRAFT, TestReport.WorkflowStatus.CHANGES_REQUESTED],
+            )
+
         sort_key = (self.request.GET.get("sort") or "-test_start_date").strip()
         order_field = self._ALLOWED_SORTS.get(sort_key, "-test_start_date")
         return qs.order_by(order_field, "-id")
@@ -124,9 +133,31 @@ class ReportListView(RolePermissionMixin, ListView):
         ctx["current_status"] = (self.request.GET.get("status") or "").strip()
         ctx["current_verdict"] = (self.request.GET.get("verdict") or "").strip()
         ctx["current_mode"] = (self.request.GET.get("evaluation_mode") or "").strip()
+        ctx["current_shortcut"] = (self.request.GET.get("shortcut") or "").strip()
+        ctx["needs_review_count"] = (
+            TestReport.objects.filter(status=TestReport.WorkflowStatus.SUBMITTED)
+            .exclude(tester=self.request.user)
+            .count()
+            if self.request.user.has_perm("reports.approve_testreport")
+            else 0
+        )
+        ctx["my_drafts_count"] = (
+            TestReport.objects.filter(
+                tester=self.request.user,
+                status__in=[TestReport.WorkflowStatus.DRAFT, TestReport.WorkflowStatus.CHANGES_REQUESTED],
+            ).count()
+            if self.request.user.has_perm("reports.add_testreport")
+            else 0
+        )
         ctx["current_sort"] = current_sort
         ctx["has_active_filters"] = any(
-            [ctx["current_q"], ctx["current_status"], ctx["current_verdict"], ctx["current_mode"]]
+            [
+                ctx["current_q"],
+                ctx["current_status"],
+                ctx["current_verdict"],
+                ctx["current_mode"],
+                ctx["current_shortcut"],
+            ]
         )
         ctx["page_querystring"] = q_params.urlencode()
         ctx["sort_querystring"] = sort_params.urlencode()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from crispy_bootstrap5.bootstrap5 import FloatingField
 from crispy_forms.bootstrap import AppendedText
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Column, Fieldset, Layout, Row
@@ -27,17 +28,17 @@ class ApplicantForm(forms.ModelForm):
             Fieldset(
                 "Organization & Role",
                 Row(
-                    Column("name", css_class="col-md-8"),
-                    Column("role", css_class="col-md-4"),
+                    Column(FloatingField("name"), css_class="col-md-8"),
+                    Column(FloatingField("role"), css_class="col-md-4"),
                 ),
                 css_class="nawi-fieldset",
             ),
             Fieldset(
                 "Contact Details",
                 Row(
-                    Column("contact_person", css_class="col-md-4"),
-                    Column("email", css_class="col-md-4"),
-                    Column("phone", css_class="col-md-4"),
+                    Column(FloatingField("contact_person"), css_class="col-md-4"),
+                    Column(FloatingField("email"), css_class="col-md-4"),
+                    Column(FloatingField("phone"), css_class="col-md-4"),
                 ),
                 "address",
                 css_class="nawi-fieldset",
@@ -92,15 +93,15 @@ class InstrumentForm(forms.ModelForm):
             Fieldset(
                 "Identification & Classification",
                 Row(
-                    Column("make", css_class="col-md-4"),
-                    Column("model_name", css_class="col-md-4"),
-                    Column("serial_no", css_class="col-md-4"),
+                    Column(FloatingField("make"), css_class="col-md-4"),
+                    Column(FloatingField("model_name"), css_class="col-md-4"),
+                    Column(FloatingField("serial_no"), css_class="col-md-4"),
                 ),
                 Row(
-                    Column("type_approval_no", css_class="col-md-4"),
-                    Column("accuracy_class", css_class="col-md-3"),
-                    Column("indication_type", css_class="col-md-3"),
-                    Column("range_mode", css_class="col-md-2"),
+                    Column(FloatingField("type_approval_no"), css_class="col-md-4"),
+                    Column(FloatingField("accuracy_class"), css_class="col-md-3"),
+                    Column(FloatingField("indication_type"), css_class="col-md-3"),
+                    Column(FloatingField("range_mode"), css_class="col-md-2"),
                 ),
                 css_class="nawi-fieldset",
             ),

@@ -76,7 +76,7 @@
 </div>
 {% include "includes/pagination.html" with item_label="organizations" %}
 {% else %}
-<div class="card p-4 text-center">
+<div class="nawi-empty-state">
     <h2 class="h5 mb-2">No organizations found</h2>
     {% if has_active_filters %}
     <div><a href="{% url 'accounts:organization_list' %}" class="btn btn-outline-primary">Reset search</a></div>

@@ -110,7 +110,7 @@
         </div>
     </div>
 
-    <div class="d-flex gap-2">
+    <div class="sticky-action-bar d-flex gap-2">
         <button type="submit" class="btn btn-primary">Save Instrument</button>
         <a href="{% url 'instruments:list' %}" class="btn btn-outline-secondary">Cancel</a>
     </div>
@@ -202,10 +202,16 @@
         }
     });
     const instForm = document.getElementById("instrument-edit-form");
-    instForm?.addEventListener("submit", function (event) {
+    instForm?.addEventListener("submit", function () {
+        if (instForm.dataset.confirmed === "true") {
+            delete instForm.dataset.confirm;
+            return;
+        }
         const deleted = Array.from(instForm.querySelectorAll('input[name$="-DELETE"]:checked')).length;
-        if (deleted > 0 && !window.confirm(`Delete ${deleted} marked partial weighing range(s)?`)) {
-            event.preventDefault();
+        if (deleted > 0) {
+            instForm.dataset.confirm = `Delete ${deleted} marked partial weighing range(s)?`;
+        } else {
+            delete instForm.dataset.confirm;
         }
     });
     updateCalculated();
