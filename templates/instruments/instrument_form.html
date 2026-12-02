@@ -57,10 +57,17 @@
             <div class="alert alert-danger">{{ range_formset.non_form_errors }}</div>
             {% endif %}
             <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
+                <table class="table table-sm wizard-table align-middle mb-0">
                     <thead>
                         <tr>
-                            <th>Index</th><th>Unit</th><th>Min</th><th>Max</th><th>d</th><th>e</th><th>n</th><th>Delete</th>
+                            <th scope="col">Index</th>
+                            <th scope="col">Unit</th>
+                            <th scope="col" class="num-cell">Min</th>
+                            <th scope="col" class="num-cell">Max</th>
+                            <th scope="col" class="num-cell">d</th>
+                            <th scope="col" class="num-cell">e</th>
+                            <th scope="col" class="num-cell">n</th>
+                            <th scope="col">Delete</th>
                         </tr>
                     </thead>
                     <tbody>

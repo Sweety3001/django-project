@@ -34,17 +34,24 @@
     <div class="table-responsive">
         <table class="table table-sm mb-0">
             <thead>
-                <tr><th>#</th><th>Min</th><th>Max</th><th>d</th><th>e</th><th>n</th></tr>
+                <tr>
+                    <th scope="col">#</th>
+                    <th scope="col" class="num-cell">Min</th>
+                    <th scope="col" class="num-cell">Max</th>
+                    <th scope="col" class="num-cell">d</th>
+                    <th scope="col" class="num-cell">e</th>
+                    <th scope="col" class="num-cell">n</th>
+                </tr>
             </thead>
             <tbody>
                 {% for r in instrument.ranges.all %}
                 <tr>
                     <td>{{ r.range_index }}</td>
-                    <td>{{ r.min_capacity }} {{ r.unit }}</td>
-                    <td>{{ r.max_capacity }} {{ r.unit }}</td>
-                    <td>{{ r.d }} {{ r.unit }}</td>
-                    <td>{{ r.e }} {{ r.unit }}</td>
-                    <td>{{ r.n }}</td>
+                    <td class="num-cell">{{ r.min_capacity }} {{ r.unit }}</td>
+                    <td class="num-cell">{{ r.max_capacity }} {{ r.unit }}</td>
+                    <td class="num-cell">{{ r.d }} {{ r.unit }}</td>
+                    <td class="num-cell">{{ r.e }} {{ r.unit }}</td>
+                    <td class="num-cell">{{ r.n }}</td>
                 </tr>
                 {% endfor %}
             </tbody>

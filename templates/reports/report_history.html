@@ -1,39 +1,42 @@
 {% extends "base.html" %}
+{% load nawi_badges %}
 
 {% block title %}Change History: {{ report.report_no }} | OIML R 76-2{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
         <h1 class="h3 mb-1">Change History: {{ report.report_no }}</h1>
-        <p class="text-muted mb-0">Current Status: {{ report.get_status_display }}{% if report.is_locked %} (Locked){% endif %}</p>
+        <p class="text-muted mb-0">
+            Current Status: {% status_badge report.status report.get_status_display %}{% if report.is_locked %} <span class="nawi-badge nawi-badge-muted">Locked</span>{% endif %}
+        </p>
     </div>
     <a href="{% url 'reports:detail' report.pk %}" class="btn btn-outline-secondary">Back to Report</a>
 </div>
 
 <div class="card">
     <div class="table-responsive">
-        <table class="table table-striped mb-0">
+        <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th>Timestamp</th>
-                    <th>User</th>
-                    <th>Type</th>
-                    <th>Field Changes</th>
+                    <th scope="col">Timestamp</th>
+                    <th scope="col">User</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Field Changes</th>
                 </tr>
             </thead>
             <tbody>
                 {% for item in entries %}
                 <tr>
-                    <td class="text-nowrap">{{ item.record.history_date|date:"Y-m-d H:i:s" }}</td>
+                    <td class="text-nowrap font-monospace small">{{ item.record.history_date|date:"Y-m-d H:i:s" }}</td>
                     <td>{{ item.record.history_user.username|default:"system" }}</td>
                     <td>
                         {% if item.record.history_type == "+" %}
-                        <span class="badge bg-success">Created</span>
+                        <span class="nawi-badge nawi-badge-pass">Created</span>
                         {% elif item.record.history_type == "~" %}
-                        <span class="badge bg-primary">Changed</span>
+                        <span class="nawi-badge nawi-badge-info">Changed</span>
                         {% else %}
-                        <span class="badge bg-danger">Deleted</span>
+                        <span class="nawi-badge nawi-badge-fail">Deleted</span>
                         {% endif %}
                     </td>
                     <td class="small">
