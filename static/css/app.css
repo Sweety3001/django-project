@@ -1,0 +1,363 @@
+/* NAWI R 76-2 Metrology Lab UI — Restrained Neutral Palette & Single Accent */
+:root {
+    --nawi-accent: #1b4f72;
+    --nawi-accent-hover: #143d59;
+    --nawi-accent-soft: #edf4f8;
+    --nawi-bg: #f5f7f9;
+    --nawi-surface: #ffffff;
+    --nawi-border: #dce2e8;
+    --nawi-text: #1c2430;
+    --nawi-muted: #526071;
+    --nawi-radius: 0.5rem;
+    --nawi-radius-sm: 0.35rem;
+    --nawi-space-1: 0.25rem;
+    --nawi-space-2: 0.5rem;
+    --nawi-space-3: 1rem;
+    --nawi-space-4: 1.5rem;
+    --nawi-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --nawi-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+    /* Status & Verdict Tokens (WCAG AA compliant) */
+    --nawi-pass-bg: #e7f4ec;
+    --nawi-pass-fg: #115c34;
+    --nawi-fail-bg: #fbeaea;
+    --nawi-fail-fg: #941b1b;
+    --nawi-warn-bg: #fef5e1;
+    --nawi-warn-fg: #7a4d00;
+    --nawi-info-bg: #e6f0f8;
+    --nawi-info-fg: #144970;
+    --nawi-muted-bg: #ebeff3;
+    --nawi-muted-fg: #3e4c5c;
+}
+
+html, body {
+    height: 100%;
+}
+
+body {
+    font-family: var(--nawi-font-sans);
+    background-color: var(--nawi-bg);
+    color: var(--nawi-text);
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    flex: 1 0 auto;
+}
+
+footer.nawi-footer {
+    flex-shrink: 0;
+    background-color: var(--nawi-surface);
+    border-top: 1px solid var(--nawi-border);
+    color: var(--nawi-muted);
+    font-size: 0.85rem;
+}
+
+/* Accessibility: Skip Link & Visible Focus */
+.skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: 2000;
+    background: var(--nawi-accent);
+    color: #fff;
+    padding: 0.5rem 1rem;
+    border-radius: 0 0 var(--nawi-radius-sm) 0;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.skip-link:focus {
+    left: 0.5rem;
+    top: 0.5rem;
+}
+
+:focus-visible {
+    outline: 3px solid #2b7bbb !important;
+    outline-offset: 2px;
+}
+
+/* Navbar */
+.nawi-navbar {
+    background-color: #16222f;
+    border-bottom: 3px solid var(--nawi-accent);
+}
+
+.nawi-navbar .nav-link {
+    color: rgba(255, 255, 255, 0.82);
+    border-radius: var(--nawi-radius-sm);
+    padding: 0.45rem 0.75rem;
+}
+
+.nawi-navbar .nav-link:hover {
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.nawi-navbar .nav-link.active {
+    color: #ffffff;
+    background-color: var(--nawi-accent);
+    font-weight: 600;
+}
+
+/* Accent Overrides */
+.btn-primary {
+    background-color: var(--nawi-accent);
+    border-color: var(--nawi-accent);
+}
+
+.btn-primary:hover, .btn-primary:focus {
+    background-color: var(--nawi-accent-hover);
+    border-color: var(--nawi-accent-hover);
+}
+
+.btn-outline-primary {
+    color: var(--nawi-accent);
+    border-color: var(--nawi-accent);
+}
+
+.btn-outline-primary:hover {
+    background-color: var(--nawi-accent);
+    border-color: var(--nawi-accent);
+    color: #fff;
+}
+
+a {
+    color: var(--nawi-accent);
+}
+
+/* Cards & Headings */
+.card {
+    background-color: var(--nawi-surface);
+    border: 1px solid var(--nawi-border);
+    border-radius: var(--nawi-radius);
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+.card-header {
+    background-color: #f9fbfc;
+    border-bottom: 1px solid var(--nawi-border);
+    font-weight: 600;
+}
+
+.page-header {
+    border-bottom: 1px solid var(--nawi-border);
+    padding-bottom: 0.75rem;
+    margin-bottom: 1.25rem;
+}
+
+/* Badges (high contrast, always paired with text) */
+.nawi-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.55rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.nawi-badge-pass { background: var(--nawi-pass-bg); color: var(--nawi-pass-fg); border-color: #b7dfc6; }
+.nawi-badge-fail { background: var(--nawi-fail-bg); color: var(--nawi-fail-fg); border-color: #f0baba; }
+.nawi-badge-warn { background: var(--nawi-warn-bg); color: var(--nawi-warn-fg); border-color: #f3d493; }
+.nawi-badge-info { background: var(--nawi-info-bg); color: var(--nawi-info-fg); border-color: #b5d2e8; }
+.nawi-badge-muted { background: var(--nawi-muted-bg); color: var(--nawi-muted-fg); border-color: #cfd7e0; }
+
+/* Tables & Numerical Alignment */
+.font-monospace, .num-cell {
+    font-family: var(--nawi-font-mono) !important;
+    font-variant-numeric: tabular-nums;
+}
+
+.num-cell {
+    text-align: right;
+}
+
+.table > thead th {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--nawi-muted);
+    background-color: #f8fafc;
+    border-bottom: 2px solid var(--nawi-border);
+    white-space: nowrap;
+}
+
+.table-sticky-wrap {
+    max-height: 62vh;
+    overflow: auto;
+}
+
+.table-sticky thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+/* Row Evaluation Highlighting */
+tr.row-pass > td { background-color: #f3faf5 !important; }
+tr.row-fail > td { background-color: #fdf2f2 !important; }
+tr.row-incomplete > td { background-color: #fffaf0 !important; }
+
+/* Forms & Fieldsets */
+fieldset.nawi-fieldset {
+    border: 1px solid var(--nawi-border);
+    border-radius: var(--nawi-radius);
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+    background-color: #fcfdfe;
+}
+
+fieldset.nawi-fieldset legend {
+    float: none;
+    width: auto;
+    padding: 0 0.5rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--nawi-accent);
+}
+
+.asteriskField {
+    color: #b42318;
+    margin-left: 0.15rem;
+    font-weight: 700;
+}
+
+/* Wizard Stepper & Sticky Action Bars */
+.wizard-stepper {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.35rem;
+    padding: 0.4rem;
+    background: var(--nawi-surface);
+    border: 1px solid var(--nawi-border);
+    border-radius: var(--nawi-radius);
+}
+
+.wizard-stepper .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+    font-size: 0.82rem;
+    color: var(--nawi-muted);
+    padding: 0.4rem 0.7rem;
+    border-radius: var(--nawi-radius-sm);
+}
+
+.wizard-stepper .nav-link.active {
+    background-color: var(--nawi-accent);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.step-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.step-dot-pass { background-color: #1b8a4b; }
+.step-dot-fail { background-color: #c92a2a; }
+.step-dot-incomplete { background-color: #d97706; }
+.step-dot-na { background-color: #8c98a4; }
+
+.sticky-action-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 100;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(4px);
+    border-top: 1px solid var(--nawi-border);
+    padding: 0.75rem 1rem;
+    margin-top: 1rem;
+    box-shadow: 0 -2px 8px rgba(16, 24, 40, 0.06);
+}
+
+/* Measurement formset inputs */
+.wizard-table input[type="number"],
+.wizard-table input[type="text"],
+.wizard-table select {
+    min-width: 5.5rem;
+    font-size: 0.85rem;
+}
+
+.wizard-table input[type="number"] {
+    font-family: var(--nawi-font-mono);
+    text-align: right;
+}
+
+/* Summary Strip Cards */
+.stat-tile {
+    background: var(--nawi-surface);
+    border: 1px solid var(--nawi-border);
+    border-radius: var(--nawi-radius);
+    padding: 0.75rem 1rem;
+}
+
+/* Print Stylesheet (A4 Clean Lab Output) */
+@media print {
+    @page {
+        size: A4;
+        margin: 12mm;
+    }
+
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-size: 10pt;
+    }
+
+    nav.navbar,
+    footer.nawi-footer,
+    .no-print,
+    .sticky-action-bar,
+    .btn,
+    .alert-dismissible,
+    .skip-link {
+        display: none !important;
+    }
+
+    .container {
+        max-width: 100% !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .card {
+        box-shadow: none !important;
+        border: 1px solid #9aa5b1 !important;
+        break-inside: avoid;
+        margin-bottom: 0.75rem !important;
+    }
+
+    .collapse {
+        display: block !important;
+        height: auto !important;
+        visibility: visible !important;
+    }
+
+    table {
+        break-inside: auto;
+        font-size: 9pt;
+    }
+
+    tr {
+        break-inside: avoid;
+    }
+
+    .nawi-badge {
+        border: 1px solid #555 !important;
+        color: #000 !important;
+        background: #fff !important;
+    }
+}
