@@ -378,10 +378,43 @@ class TestBaseLayoutAndFeedbackMessages:
         from django.utils import timezone
         from apps.standards.models import ReferenceStandard
 
-        # Login page branding
-        login_html = client.get(reverse("accounts:login")).content.decode()
-        assert "NAWI R 76-2" in login_html
-        assert "OIML R 76-1 / R 76-2 Metrology Lab Test Report System" in login_html
+        # Login page branding & standalone split layout (no top navbar)
+        login_resp = client.get(reverse("accounts:login"))
+        assert login_resp.status_code == 200
+        login_html = login_resp.content.decode()
+        assert "<title>Sign in | NAWI R 76</title>" in login_html
+        assert "NAWI Test Reports" in login_html
+        assert "OIML R 76 test reports, calculated and checked." in login_html
+        assert "Welcome back" in login_html
+        assert "auth.css" in login_html
+        assert "navbar-toggler" not in login_html
+        assert 'autocomplete="username"' in login_html
+        assert 'autocomplete="current-password"' in login_html
+        assert "autofocus" in login_html
+
+        # Wrong password renders 200 with generic error (never reveals which field was wrong)
+        bad_login = client.post(
+            reverse("accounts:login"),
+            {"username": "ui_tester", "password": "wrong-password"},
+        )
+        assert bad_login.status_code == 200
+        bad_html = bad_login.content.decode()
+        assert "Incorrect username or password" in bad_html
+        assert 'role="alert"' in bad_html
+
+        # Correct login redirects to reports list; authenticated GET redirects cleanly
+        good_login = client.post(
+            reverse("accounts:login"),
+            {"username": "ui_tester", "password": "pw"},
+        )
+        assert good_login.status_code == 302
+        assert good_login["Location"] == reverse("reports:list")
+        assert client.get(reverse("accounts:login")).status_code == 302
+
+        # Logout redirects to login with signed-out message
+        logout_resp = client.post(reverse("accounts:logout"), follow=True)
+        assert logout_resp.status_code == 200
+        assert "You have been signed out." in logout_resp.content.decode()
 
         # Reference weights: Valid, Expiring in 30 days, Expired
         today = timezone.localdate()

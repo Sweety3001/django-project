@@ -1,25 +1,231 @@
-{% extends "base.html" %}
-{% load crispy_forms_tags %}
+{% extends "auth_base.html" %}
+{% now "Y" as current_year %}
 
-{% block title %}Sign In | NAWI R 76-2{% endblock %}
+{% block title %}Sign in | NAWI R 76{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center align-items-center py-4 py-md-5">
-    <div class="col-12 col-sm-9 col-md-6 col-lg-4">
-        <div class="text-center mb-3">
-            <h1 class="h3 fw-bold mb-1" style="color: var(--nawi-accent);">NAWI R 76-2</h1>
-            <p class="text-muted small mb-0">OIML R 76-1 / R 76-2 Metrology Lab Test Report System</p>
+<div class="auth-shell">
+    <!-- Left brand panel (visible >= 992px) -->
+    <aside class="auth-brand-panel" aria-label="NAWI Test Reports overview">
+        <div class="auth-brand-inner">
+            <div class="auth-logo-badge" aria-hidden="true">
+                <!-- Simple inline SVG balance scale outline -->
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3v17"/>
+                    <path d="M6 21h12"/>
+                    <path d="M4 7h16"/>
+                    <path d="M4 7l-2.2 5.2a3 3 0 0 0 5.4 0L4 7z"/>
+                    <path d="M20 7l-2.2 5.2a3 3 0 0 0 5.4 0L20 7z"/>
+                </svg>
+            </div>
+            <div class="auth-brand-title">NAWI Test Reports</div>
+            <p class="auth-brand-tagline">OIML R 76 test reports, calculated and checked.</p>
+
+            <ul class="auth-feature-list">
+                <li class="auth-feature-item">
+                    <span class="auth-feature-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                    </span>
+                    <span>Automatic error &amp; MPE checks</span>
+                </li>
+                <li class="auth-feature-item">
+                    <span class="auth-feature-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                            <polyline points="14 2 14 8 20 8"/>
+                            <polyline points="9 15 11 17 15 13"/>
+                        </svg>
+                    </span>
+                    <span>Reviewer approval workflow</span>
+                </li>
+                <li class="auth-feature-item">
+                    <span class="auth-feature-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"/>
+                            <polyline points="12 7 12 12 15 14"/>
+                        </svg>
+                    </span>
+                    <span>Audit trail on every change</span>
+                </li>
+            </ul>
         </div>
-        <div class="card shadow-sm">
-            <div class="card-body p-4">
-                <h2 class="h5 mb-3">Sign In</h2>
-                <form method="post">
-                    {% csrf_token %}
-                    {{ form|crispy }}
-                    <button type="submit" class="btn btn-primary w-100 mt-2">Login</button>
-                </form>
+        <div class="auth-panel-foot">
+            OIML R 76-1 (2006) / R 76-2 (2007) Metrology Laboratory System
+        </div>
+    </aside>
+
+    <!-- Right sign-in panel -->
+    <main class="auth-main-panel" id="auth-main">
+        <div class="auth-form-wrap auth-fade-in">
+            <!-- Mobile-only compact brand header (< 992px) -->
+            <div class="auth-mobile-brand">
+                <span class="auth-mobile-logo" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 3v17"/>
+                        <path d="M6 21h12"/>
+                        <path d="M4 7h16"/>
+                        <path d="M4 7l-2 5a2.6 2.6 0 0 0 4.8 0L4 7z"/>
+                        <path d="M20 7l-2 5a2.6 2.6 0 0 0 4.8 0L20 7z"/>
+                    </svg>
+                </span>
+                <span class="auth-mobile-name">NAWI Test Reports</span>
+            </div>
+
+            <h1 class="auth-heading">Welcome back</h1>
+            <p class="auth-subtext">Sign in to continue</p>
+
+            {% if messages %}
+                {% for message in messages %}
+                <div class="auth-quiet-note mb-3" role="status">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+
+            {% if form.non_field_errors %}
+                {% for err in form.non_field_errors.as_data %}
+                    {% if err.code == "inactive" %}
+                    <div class="auth-quiet-note mb-3" role="alert">
+                        This account is inactive. Contact your laboratory administrator.
+                    </div>
+                    {% else %}
+                    <div class="auth-error-alert mb-3" role="alert">
+                        <svg width="18" height="18" class="flex-shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="12" y1="8" x2="12" y2="12"/>
+                            <line x1="12" y1="16" x2="12.01" y2="16"/>
+                        </svg>
+                        <span>Incorrect username or password</span>
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            {% endif %}
+
+            <form method="post" id="auth-login-form" novalidate>
+                {% csrf_token %}
+                {% if next %}
+                <input type="hidden" name="next" value="{{ next }}">
+                {% endif %}
+
+                <div class="form-floating auth-floating mb-3">
+                    <input type="text"
+                           name="{{ form.username.html_name }}"
+                           id="{{ form.username.id_for_label }}"
+                           value="{{ form.username.value|default:'' }}"
+                           class="form-control {% if form.username.errors %}is-invalid{% endif %}"
+                           placeholder="Username"
+                           autocomplete="username"
+                           autofocus
+                           required
+                           {% if form.username.errors %}aria-describedby="id_username_error"{% endif %}>
+                    <label for="{{ form.username.id_for_label }}">Username</label>
+                    {% if form.username.errors %}
+                    <div id="id_username_error" class="invalid-feedback" role="alert">
+                        {{ form.username.errors.0 }}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="form-floating auth-floating position-relative mb-4">
+                    <input type="password"
+                           name="{{ form.password.html_name }}"
+                           id="{{ form.password.id_for_label }}"
+                           class="form-control auth-password-input {% if form.password.errors %}is-invalid{% endif %}"
+                           placeholder="Password"
+                           autocomplete="current-password"
+                           required
+                           {% if form.password.errors %}aria-describedby="id_password_error"{% endif %}>
+                    <label for="{{ form.password.id_for_label }}">Password</label>
+                    <button type="button"
+                            class="auth-pw-toggle"
+                            id="toggle-password-btn"
+                            aria-label="Show password"
+                            aria-pressed="false"
+                            aria-controls="{{ form.password.id_for_label }}">
+                        <svg id="pw-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                        </svg>
+                        <svg id="pw-eye-closed" class="d-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                            <line x1="1" y1="1" x2="23" y2="23"/>
+                        </svg>
+                    </button>
+                    {% if form.password.errors %}
+                    <div id="id_password_error" class="invalid-feedback" role="alert">
+                        {{ form.password.errors.0 }}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <button type="submit" id="auth-submit-btn" class="btn auth-submit-btn w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                    <span class="spinner-border spinner-border-sm d-none" id="auth-spinner" role="status" aria-hidden="true"></span>
+                    <span id="auth-submit-label">Sign in</span>
+                </button>
+            </form>
+
+            <div class="auth-helper-text">
+                <div>Accounts are created by your administrator.</div>
+                <div>Forgot password? Contact your administrator.</div>
             </div>
         </div>
-    </div>
+
+        <footer class="auth-footer">
+            <span>&copy; {{ current_year }} NAWI R 76-2</span>
+            <span>Based on OIML R 76-1 / R 76-2</span>
+        </footer>
+    </main>
 </div>
+
+<script>
+(function () {
+    "use strict";
+
+    const pwInput = document.getElementById("{{ form.password.id_for_label }}");
+    const toggleBtn = document.getElementById("toggle-password-btn");
+    const eyeOpen = document.getElementById("pw-eye-open");
+    const eyeClosed = document.getElementById("pw-eye-closed");
+
+    if (pwInput && toggleBtn) {
+        toggleBtn.addEventListener("click", function () {
+            const isHidden = pwInput.type === "password";
+            pwInput.type = isHidden ? "text" : "password";
+            toggleBtn.setAttribute("aria-pressed", isHidden ? "true" : "false");
+            toggleBtn.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+            if (eyeOpen && eyeClosed) {
+                eyeOpen.classList.toggle("d-none", isHidden);
+                eyeClosed.classList.toggle("d-none", !isHidden);
+            }
+        });
+    }
+
+    const form = document.getElementById("auth-login-form");
+    const submitBtn = document.getElementById("auth-submit-btn");
+    const spinner = document.getElementById("auth-spinner");
+    const submitLabel = document.getElementById("auth-submit-label");
+
+    if (form && submitBtn) {
+        form.addEventListener("submit", function (event) {
+            if (!form.checkValidity()) {
+                event.preventDefault();
+                form.classList.add("was-validated");
+                const firstInvalid = form.querySelector(":invalid");
+                if (firstInvalid) firstInvalid.focus();
+                return;
+            }
+            if (form.dataset.submitting === "true") {
+                event.preventDefault();
+                return;
+            }
+            form.dataset.submitting = "true";
+            if (spinner) spinner.classList.remove("d-none");
+            if (submitLabel) submitLabel.textContent = "Signing in...";
+            window.setTimeout(function () {
+                submitBtn.disabled = true;
+            }, 0);
+        });
+    }
+})();
+</script>
 {% endblock %}

@@ -60,7 +60,11 @@ class AppLoginView(auth_views.LoginView):
 
 
 class AppLogoutView(auth_views.LogoutView):
-    pass
+    def dispatch(self, request, *args, **kwargs):
+        response = super().dispatch(request, *args, **kwargs)
+        if request.method == "POST":
+            messages.info(request, "You have been signed out.")
+        return response
 
 
 class UserManagementListView(AdminRequiredMixin, ListView):
