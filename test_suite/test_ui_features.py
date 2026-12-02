@@ -477,6 +477,51 @@ class TestBaseLayoutAndFeedbackMessages:
         assert "Back to Reports" in rendered_500
         assert "NAWI R 76-2" in rendered_500
 
+    def test_role_sidebar_navigation_and_all_pages_render_for_admin_tester_reviewer(self, client, ui_env):
+        report = report_models.TestReport.objects.create(
+            organization=ui_env["org"],
+            applicant=ui_env["applicant"],
+            instrument=ui_env["inst"],
+            tester=ui_env["tester"],
+            evaluation_mode=EvaluationMode.INITIAL,
+            report_no="NAWI/2026/SHELL-1",
+            test_start_date="2026-12-01",
+            status=report_models.TestReport.WorkflowStatus.SUBMITTED,
+        )
+
+        # Admin sees Administration (Users & Roles, Organizations) + Work + Master data
+        client.force_login(ui_env["admin"])
+        for url in [
+            reverse("reports:list"),
+            reverse("reports:detail", args=[report.pk]),
+            reverse("reports:history", args=[report.pk]),
+            reverse("instruments:list"),
+            reverse("instruments:detail", args=[ui_env["inst"].pk]),
+            reverse("instruments:applicant_list"),
+            reverse("standards:list"),
+            reverse("accounts:user_list"),
+            reverse("accounts:organization_list"),
+        ]:
+            resp = client.get(url)
+            assert resp.status_code == 200
+            html = resp.content.decode()
+            assert "Users &amp; Roles" in html
+            assert "Organizations" in html
+
+        # Tester sees Work + Master data, NOT Administration
+        client.force_login(ui_env["tester"])
+        t_html = client.get(reverse("reports:list")).content.decode()
+        assert "New Report" in t_html
+        assert "Administration" not in t_html
+
+        # Reviewer sees Reports + Master data, NOT New Report / Administration
+        client.force_login(ui_env["reviewer"])
+        r_html = client.get(reverse("reports:list")).content.decode()
+        assert "Reports" in r_html
+        assert "Needs your review" in r_html
+        assert "Administration" not in r_html
+
+
     def test_flash_messages_render_as_dismissible_toasts(self, client, ui_env):
         client.force_login(ui_env["tester"])
 

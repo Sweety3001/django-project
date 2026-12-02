@@ -141,7 +141,7 @@
             </div>
             {% endif %}
 
-            {% if perms.auth.view_user or perms.accounts.view_organization or user.is_superuser %}
+            {% if user.is_superuser or user.profile.role == 'ADMIN' or perms.auth.view_user %}
             <div>
                 <div class="sidebar-group-title">Administration</div>
                 {% if perms.auth.view_user or user.is_superuser %}
@@ -155,7 +155,7 @@
                     <span class="sidebar-label">Users &amp; Roles</span>
                 </a>
                 {% endif %}
-                {% if perms.accounts.view_organization or user.is_superuser %}
+                {% if user.is_superuser or user.profile.role == 'ADMIN' or perms.accounts.change_organization %}
                 <a class="sidebar-link {% if rm.namespace == 'accounts' and 'organization' in rm.url_name %}active{% endif %}"
                    {% if rm.namespace == 'accounts' and 'organization' in rm.url_name %}aria-current="page"{% endif %}
                    href="{% url 'accounts:organization_list' %}"
@@ -272,7 +272,7 @@
                             Signed in as <strong>{{ user.username }}</strong>
                             {% if user.profile %}<br>{{ user.profile.organization.name }}{% endif %}
                         </li>
-                        {% if perms.accounts.view_organization or user.is_superuser %}
+                        {% if user.is_superuser or user.profile.role == 'ADMIN' or perms.accounts.change_organization %}
                         <li><a class="dropdown-item" href="{% url 'accounts:organization_list' %}">Organizations</a></li>
                         {% endif %}
                         <li><hr class="dropdown-divider"></li>
