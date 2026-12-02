@@ -470,10 +470,11 @@ class TestBaseLayoutAndFeedbackMessages:
         assert len(org_resp.context["organizations"]) == 1
 
         # Styled error templates extend base.html cleanly even with empty context (500)
-        assert "Access Denied" in render_to_string("403.html", {})
-        assert "Page Not Found" in render_to_string("404.html", {})
+        assert "Back to Reports" in render_to_string("403.html", {})
+        assert "Back to Reports" in render_to_string("404.html", {})
         rendered_500 = render_to_string("500.html", {})
         assert "Unexpected Server Error" in rendered_500
+        assert "Back to Reports" in rendered_500
         assert "NAWI R 76-2" in rendered_500
 
     def test_flash_messages_render_as_dismissible_toasts(self, client, ui_env):
